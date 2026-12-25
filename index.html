@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>數學探險室 · 國小計算練習與電子寵物</title>
+    <!-- iPad / iPhone Home Screen & PWA App Icon -->
+    <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="./assets/icon-512.png">
+    <link rel="manifest" href="./manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="數學探險室">
+    <meta name="theme-color" content="#0d9488">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0fdfa',
+                            100: '#ccfbf1',
+                            200: '#99f6e4',
+                            300: '#5eead4',
+                            400: '#2dd4bf',
+                            500: '#14b8a6',
+                            600: '#0d9488',
+                            700: '#0f766e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #f4faf9;
+            color: #1e293b;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        /* Generous Apple Pencil Scribble input styling */
+        .pencil-input {
+            min-height: 54px;
+            font-size: 1.35rem;
+            letter-spacing: 0.03em;
+            line-height: 1.3;
+            touch-action: manipulation;
+        }
+        /* Clean inline stacked fractions */
+        .math-frac-wrap {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            vertical-align: middle;
+            margin: 0 0.15rem;
+        }
+        .math-whole {
+            font-weight: 900;
+            font-size: 1.15em;
+        }
+        .math-frac {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            line-height: 1.05;
+            font-size: 0.85em;
+        }
+        .math-num {
+            border-bottom: 2.5px solid #1e293b;
+            padding: 0 0.3rem 0.1rem;
+            min-width: 1.4rem;
+            text-align: center;
+        }
+        .math-den {
+            padding: 0.12rem 0.3rem 0;
+            min-width: 1.4rem;
+            text-align: center;
+        }
+        .drawer-panel {
+            transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .drawer-closed { transform: translateX(-100%); }
+        .drawer-open { transform: translateX(0); }
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 90;
+        }
+        @keyframes pet-breathe {
+            0%, 100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-5px) scale(1.02); }
+        }
+        @keyframes pet-wiggle {
+            0%, 100% { transform: rotate(0deg) scale(1.04); }
+            25% { transform: rotate(-6deg) scale(1.07); }
+            75% { transform: rotate(6deg) scale(1.07); }
+        }
+        @keyframes pet-blink {
+            0%, 92%, 100% { transform: scaleY(1); }
+            96% { transform: scaleY(0.12); }
+        }
+        @keyframes float-up-fade {
+            0% { transform: translateY(8px) scale(0.7); opacity: 0; }
+            25% { opacity: 1; }
+            100% { transform: translateY(-56px) scale(1.2); opacity: 0; }
+        }
+        .pet-idle-anim { animation: pet-breathe 3s ease-in-out infinite; }
+        .pet-wiggle { animation: pet-wiggle 0.42s ease-in-out infinite !important; }
+        .pet-eye-blink { transform-box: fill-box; transform-origin: center; animation: pet-blink 4.2s infinite; }
+        .pet-float-fx { position: absolute; animation: float-up-fade 1s ease-out forwards; }
+        .xmas-cabin-bg {
+            background:
+                repeating-linear-gradient(180deg, rgba(120, 53, 15, 0.14) 0px, rgba(120, 53, 15, 0.14) 2px, transparent 2px, transparent 26px),
+                linear-gradient(180deg, #9a5b2c 0%, #b46b34 55%, #7c3f1d 100%);
+        }
+        @keyframes pet-snow-fall {
+            0% { transform: translateY(-18px) translateX(0); opacity: 0; }
+            15% { opacity: 0.9; }
+            85% { opacity: 0.85; }
+            100% { transform: translateY(250px) translateX(14px); opacity: 0; }
+        }
+        .pet-snow { position: absolute; top: -12px; animation: pet-snow-fall 6s linear infinite; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Confetti Overlay Canvas -->
+    <canvas id="confetti-canvas" class="hidden"></canvas>
+
+    <!-- Slim Sticky Top Header -->
+    <header class="bg-white/95 backdrop-blur-md border-b border-slate-200/90 sticky top-0 z-30 shadow-xs">
+        <div class="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-1.5 sm:gap-3">
+            <!-- Left: Profile Switcher + Grade/Unit Drawer + Quick Stepper -->
+            <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                <button onclick="openProfileChooser()" id="btn-profile-pill" title="切換小朋友"
+                    class="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-2xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-900 font-black text-xs sm:text-sm transition shrink-0">
+                    <span id="header-profile-name" class="max-w-[74px] sm:max-w-[100px] truncate">Victoria</span>
+                    <span class="text-[10px] text-teal-500">▾</span>
+                </button>
+
+                <button onclick="openDrawer()" id="btn-open-drawer"
+                    class="flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-2xl bg-brand-600 hover:bg-brand-700 active:scale-95 text-white font-extrabold text-xs sm:text-sm shadow-sm transition shrink-0">
+                    <span class="sm:hidden">單元</span>
+                    <span class="hidden sm:inline">選擇年級與單元</span>
+                </button>
+
+                <div class="flex items-center bg-slate-100 rounded-2xl p-1 gap-0.5 shrink-0">
+                    <button onclick="navigateAdjacentUnit(-1)" id="btn-prev-unit" title="上一單元"
+                        class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-slate-600 hover:bg-white hover:text-brand-700 disabled:opacity-30 disabled:pointer-events-none font-extrabold transition">
+                        ◀
+                    </button>
+                    <button onclick="openDrawer()" id="header-unit-pill"
+                        class="px-2 sm:px-3 py-1 rounded-xl text-xs sm:text-sm font-black text-slate-800 hover:bg-white transition truncate max-w-[90px] sm:max-w-[140px]">
+                        四年級 4-1
+                    </button>
+                    <button onclick="navigateAdjacentUnit(1)" id="btn-next-unit" title="下一單元"
+                        class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-slate-600 hover:bg-white hover:text-brand-700 disabled:opacity-30 disabled:pointer-events-none font-extrabold transition">
+                        ▶
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right: Pet Room + Coins + Stars + Sound -->
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button onclick="openPetRoom()" id="btn-pet-room"
+                    class="relative flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-2xl bg-amber-100/90 hover:bg-amber-200/90 border border-amber-300/80 text-amber-950 font-black text-xs sm:text-sm transition shadow-2xs active:scale-95">
+                    <span id="header-pet-emoji" class="text-base leading-none">🐾</span>
+                    <span class="hidden md:inline" id="header-pet-label">寵物小屋</span>
+                    <span class="px-1.5 py-0.5 rounded-lg bg-white/80 text-amber-700 font-black text-xs flex items-center gap-0.5">
+                        <span>🪙</span><span id="header-coin-count">0</span>
+                    </span>
+                    <span id="header-pet-dot" class="hidden absolute -top-1 -right-1 w-3 h-3 rounded-full bg-rose-500 ring-2 ring-white animate-pulse"></span>
+                </button>
+
+                <button onclick="openAchievementsModal()" id="btn-rewards-pill"
+                    class="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-xs sm:text-sm transition">
+                    <span class="flex items-center gap-0.5"><span>⭐</span><span id="header-star-count">0</span></span>
+                    <span class="hidden lg:inline text-slate-300">|</span>
+                    <span class="hidden lg:flex items-center gap-0.5 text-slate-600"><span id="header-streak-count">0</span><span>天</span></span>
+                </button>
+
+                <button onclick="toggleSound()" id="btn-sound-toggle" title="音效開關"
+                    class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center text-base transition">
+                    🔊
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Grade & Unit Slide-Over Drawer -->
+    <div id="bookshelf-backdrop" onclick="closeDrawer()"
+        class="hidden fixed inset-0 z-40 bg-slate-900/45 backdrop-blur-[2px] transition-opacity"></div>
+
+    <aside id="bookshelf-drawer"
+        class="drawer-panel drawer-closed fixed inset-y-0 left-0 z-50 w-[88vw] max-w-md bg-white shadow-2xl flex flex-col border-r border-slate-200">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+            <div class="flex items-center gap-2.5">
+                <img src="./assets/icon-192.png" alt="數學探險室" class="w-10 h-10 rounded-2xl shadow-sm shrink-0">
+                <div>
+                    <h2 class="font-black text-slate-800 text-base leading-tight">數學探險書櫃</h2>
+                    <p class="text-xs text-slate-500 font-medium">台灣 108 課綱 一～六年級自由選單元</p>
+                </div>
+            </div>
+            <button onclick="closeDrawer()" aria-label="關閉書櫃"
+                class="w-9 h-9 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 font-extrabold flex items-center justify-center transition">
+                ✕
+            </button>
+        </div>
+
+        <div id="drawer-pinned-box" class="hidden px-4 pt-3.5 pb-1"></div>
+
+        <div class="px-4 pt-3 pb-2 border-b border-slate-100 space-y-2.5">
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">選擇年級分館</span>
+            <div id="drawer-grades-list" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+            <div id="drawer-grade-summary" class="flex items-center justify-between text-xs bg-slate-50 rounded-xl px-3 py-2 border border-slate-100"></div>
+        </div>
+
+        <div id="drawer-units-container" class="flex-1 overflow-y-auto px-4 py-3 space-y-2.5"></div>
+    </aside>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-3.5 sm:px-6 py-5 sm:py-6">
+
+        <!-- Pinned Weekly Quick-Return Banner -->
+        <div id="pinned-return-bar" class="hidden mb-4 px-4 py-2.5 rounded-2xl bg-amber-50 border border-amber-200/90 flex items-center justify-between gap-3 shadow-2xs">
+            <span id="pinned-return-text" class="text-xs sm:text-sm font-bold text-amber-900 truncate"></span>
+            <button onclick="jumpToPinnedUnit()"
+                class="shrink-0 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs transition shadow-2xs">
+                回到本週進度 →
+            </button>
+        </div>
+
+        <!-- Toast Notification -->
+        <div id="toast-banner" class="hidden mb-4 px-4 py-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-bold flex items-center justify-between shadow-xs">
+            <span id="toast-message"></span>
+            <button onclick="hideToast()" class="text-emerald-600 hover:text-emerald-900 font-extrabold px-2">✕</button>
+        </div>
+
+        <!-- Unit Header & 2-Stage Switcher (Clean, Zero Decorative Clutter) -->
+        <section class="bg-white rounded-3xl p-4 sm:p-6 shadow-xs border border-slate-200/80 mb-5 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div class="space-y-1.5 min-w-0">
+                    <div id="current-grade-label" class="text-xs font-bold text-slate-400">四年級</div>
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <span id="current-unit-badge" class="px-3 py-1 rounded-full bg-brand-100 text-brand-700 font-black text-sm shrink-0">4-1</span>
+                        <h1 id="current-unit-title" class="text-xl sm:text-2xl font-black text-slate-800 tracking-tight">載入中...</h1>
+                    </div>
+                    <p id="current-unit-desc" class="text-xs sm:text-sm text-slate-500 font-medium"></p>
+                </div>
+
+                <div class="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
+                    <button onclick="togglePinCurrentUnit()" id="btn-pin-unit"
+                        class="px-3 py-1.5 rounded-xl text-xs font-extrabold border transition bg-slate-50 border-slate-200 text-slate-600">
+                        <span id="btn-pin-label">設為本週進度</span>
+                    </button>
+                    <div id="unit-stars-strip" class="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 px-3 py-1.5 rounded-xl text-xs font-extrabold text-slate-600"></div>
+                </div>
+            </div>
+
+            <!-- 2-Stage Navigation: Basic vs Advanced Fill-in-the-Blank -->
+            <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1.5 rounded-2xl">
+                <button onclick="switchStage('basic')" id="tab-stage-basic"
+                    class="px-3 py-3 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center justify-center gap-1.5 bg-white text-brand-700 shadow-xs">
+                    <span>1. 基礎計算（課本標準）</span>
+                    <span id="tab-star-basic" class="text-xs"></span>
+                </button>
+                <button onclick="switchStage('advanced')" id="tab-stage-advanced"
+                    class="px-3 py-3 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900">
+                    <span>2. 進階挑戰（挖空／變形）</span>
+                    <span id="tab-star-advanced" class="text-xs"></span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Workspace Layout: Quiz Column + Optional iPad Landscape Docked Scratchpad -->
+        <div class="flex flex-col lg:flex-row items-start gap-5">
+            <!-- Left / Main Quiz Column -->
+            <div class="flex-1 min-w-0 w-full space-y-5">
+                <!-- Quiz Toolbar -->
+                <div class="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs space-y-3.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2.5">
+                        <h3 id="quiz-stage-heading" class="font-black text-slate-800 text-sm sm:text-base"></h3>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="toggleDockScratchpad()" id="btn-toggle-dock-pad"
+                                class="hidden lg:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-50 text-brand-700 hover:bg-brand-100 transition">
+                                右側大草稿紙
+                            </button>
+                            <button type="button" onclick="toggleGlobalPencilOnly()" id="btn-pencil-only"
+                                class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+                                草稿防誤觸：筆與手指
+                            </button>
+                            <button type="button" onclick="toggleMathKeypad()" id="btn-toggle-keypad"
+                                class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+                                數字鍵盤
+                            </button>
+                            <button type="button" onclick="startNewQuizRound(false)"
+                                class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+                                換一組新題目
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-3 pt-0.5">
+                        <div class="flex-1 h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div id="quiz-progress-bar" class="h-full bg-brand-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                        <span id="quiz-progress-label" class="text-xs font-extrabold text-slate-500 whitespace-nowrap">已寫 0 / 10 題</span>
+                    </div>
+                </div>
+
+                <!-- Score Summary Banner -->
+                <div id="quiz-score-banner" class="hidden rounded-3xl p-5 sm:p-6 bg-gradient-to-r from-brand-600 to-cyan-600 text-white shadow-lg flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div class="text-center sm:text-left">
+                        <div class="text-xs uppercase tracking-wider font-extrabold text-teal-100">練習成績結算</div>
+                        <div id="quiz-score-text" class="text-2xl sm:text-3xl font-black mt-1">答對 10 / 10 題！</div>
+                        <p id="quiz-score-sub" class="text-sm text-teal-50 mt-1"></p>
+                        <div id="quiz-coin-reward" class="hidden mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 text-amber-200 text-xs sm:text-sm font-black"></div>
+                    </div>
+                    <div class="flex flex-wrap justify-center gap-2.5">
+                        <button type="button" onclick="openPetRoom()"
+                            class="px-4 py-3 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/30 text-white font-extrabold text-sm transition">
+                            🐾 去寵物小屋
+                        </button>
+                        <button type="button" id="btn-retry-missed"
+                            class="px-5 py-3 rounded-2xl bg-white text-brand-700 font-extrabold text-sm hover:bg-teal-50 transition shadow">
+                            只重練錯題
+                        </button>
+                        <button type="button" id="btn-next-stage"
+                            class="px-5 py-3 rounded-2xl bg-amber-300 text-slate-900 font-extrabold text-sm hover:bg-amber-200 transition shadow">
+                            挑戰進階挖空 →
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Questions Container -->
+                <div id="quiz-questions-container" class="space-y-4"></div>
+
+                <!-- Bottom Submit Bar -->
+                <div class="flex flex-col items-center gap-2 pt-3 pb-16">
+                    <button type="button" onclick="requestGradeQuiz()"
+                        class="w-full sm:w-auto min-w-[260px] px-8 py-4 rounded-2xl bg-brand-600 hover:bg-brand-700 active:scale-98 text-white font-black text-base sm:text-lg shadow-lg transition">
+                        全部寫完了，送出批改
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right Docked Large Scratchpad (iPad Landscape / Desktop) -->
+            <aside id="dock-scratchpad-panel" class="hidden lg:w-[380px] xl:w-[430px] shrink-0 sticky top-20 bg-white rounded-3xl border-2 border-slate-200 shadow-sm p-4 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="font-black text-sm text-slate-800">計算草稿紙</span>
+                    <button type="button" onclick="toggleDockScratchpad()" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold text-xs">✕</button>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="setPadColor('dock', '#0f172a')" class="w-6 h-6 rounded-full bg-slate-900 border-2 border-slate-300" title="深色"></button>
+                        <button type="button" onclick="setPadColor('dock', '#0d9488')" class="w-6 h-6 rounded-full bg-teal-600 border-2 border-white shadow-xs" title="湖水綠"></button>
+                        <button type="button" onclick="setPadColor('dock', '#e11d48')" class="w-6 h-6 rounded-full bg-rose-600 border-2 border-white shadow-xs" title="紅色"></button>
+                        <button type="button" onclick="setPadEraser('dock')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">橡皮擦</button>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="undoPad('dock')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">復原</button>
+                        <button type="button" onclick="togglePadGrid('dock')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">格線</button>
+                        <button type="button" onclick="clearPad('dock')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 font-bold text-rose-700">清空</button>
+                    </div>
+                </div>
+                <canvas id="dock-pad-canvas" class="w-full h-[540px] rounded-2xl border-2 border-slate-200 bg-white cursor-crosshair"></canvas>
+            </aside>
+        </div>
+    </main>
+
+    <!-- Collapsible Floating Math Keypad -->
+    <div id="math-keypad-bar" class="hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-30 w-[94vw] max-w-lg bg-white/95 backdrop-blur-md border-2 border-brand-200 rounded-3xl shadow-2xl p-3">
+        <div class="flex items-center justify-between mb-2 px-1">
+            <span class="text-xs font-extrabold text-slate-500">數字快捷鍵盤（點選格子即可輸入）</span>
+            <button type="button" onclick="toggleMathKeypad()" class="text-xs font-extrabold text-slate-400 hover:text-slate-700 px-2">收合 ✕</button>
+        </div>
+        <div class="grid grid-cols-6 gap-1.5">
+            <button type="button" onmousedown="event.preventDefault()" onclick="keypadPress('1')" class="py-3 rounded-xl bg-slate-100 hover:bg-brand-50 active:scale-95 font-black text-lg text-slate-800">1</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="keypadPress('2')" class="py-3 rounded-xl bg-slate-100 hover:bg-brand-50 active:scale-95 font-black text-lg text-slate-800">2</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="keypadPress('3')" class="py-3 rounded-xl bg-slate-100 hover:bg-brand-50 active:scale-95 font-black text-lg text-slate-800">3</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="keypadPress('4')" class="py-3 rounded-xl bg-slate-100 hover:bg-brand-50 active:scale-95 font-black text-lg text-slate-800">4</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="keypadPress('5')" class="py-3 rounded-xl bg-slate-100 hover:bg-brand-50 active:scale-95 font-black text-lg text-slate-800">5</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="keypadPress('BACK')" class="py-3 rounded-xl bg-rose-100 hover:bg-rose-200 active:scale-95 font-black text-base text-rose-800">⌫</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="keypadPress('6')" class="py-3 rounded-xl bg-slate-100 hover:bg-brand-50 active:scale-95 font-black text-lg text-slate-800">6</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="keypadPress('7')" class="py-3 rounded-xl bg-slate-100 hover:bg-brand-50 active:scale-95 font-black text-lg text-slate-800">7</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="keypadPress('8')" class="py-3 rounded-xl bg-slate-100 hover:bg-brand-50 active:scale-95 font-black text-lg text-slate-800">8</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="keypadPress('9')" class="py-3 rounded-xl bg-slate-100 hover:bg-brand-50 active:scale-95 font-black text-lg text-slate-800">9</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="keypadPress('0')" class="py-3 rounded-xl bg-slate-100 hover:bg-brand-50 active:scale-95 font-black text-lg text-slate-800">0</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="keypadPress('.')" class="py-3 rounded-xl bg-amber-100 hover:bg-amber-200 active:scale-95 font-black text-xl text-amber-900">.</button>
+        </div>
+        <button type="button" onmousedown="event.preventDefault()" onclick="keypadPress('NEXT')"
+            class="mt-1.5 w-full py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-xs">
+            跳到下一格 →
+        </button>
+    </div>
+
+    <!-- ==================== PROFILE CHOOSER OVERLAY ==================== -->
+    <div id="profile-chooser-overlay"
+        class="fixed inset-0 z-[70] bg-gradient-to-br from-teal-600/95 via-brand-600/95 to-cyan-500/95 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-[2rem] max-w-xl w-full p-6 sm:p-8 shadow-2xl space-y-6 text-center my-auto">
+            <div class="flex flex-col items-center gap-2">
+                <img src="./assets/icon-192.png" alt="數學探險室" class="w-16 h-16 rounded-2xl shadow-md">
+                <h2 class="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight">今天是誰要練習呢？</h2>
+                <p class="text-sm text-slate-500 font-medium">選自己的名字進入數學探險室，賺金幣照顧專屬小寵物！</p>
+            </div>
+
+            <div id="profile-chooser-cards" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+
+            <div class="pt-1 flex items-center justify-center gap-4 text-xs">
+                <button type="button" onclick="openBackupModal()"
+                    class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold transition">
+                    💾 備份 / 還原雙人進度碼
+                </button>
+                <button type="button" id="btn-close-profile-chooser" onclick="closeProfileChooser()"
+                    class="hidden px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold transition">
+                    返回目前畫面
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== PET ADOPTION MODAL ==================== -->
+    <div id="pet-adopt-modal"
+        class="hidden fixed inset-0 z-[65] bg-slate-900/60 backdrop-blur-[3px] flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-[2rem] max-w-xl w-full p-6 sm:p-7 shadow-2xl space-y-5 my-auto border border-slate-100">
+            <div class="text-center space-y-1">
+                <div class="inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-800 font-black text-xs">🎁 歡迎禮物</div>
+                <h3 class="text-xl sm:text-2xl font-black text-slate-800">
+                    <span id="adopt-modal-kid-name">Victoria</span>，選一隻你的電子寵物吧！
+                </h3>
+                <p class="text-xs sm:text-sm text-slate-500">算數學可以賺金幣 🪙，買零食餵牠、幫牠抓抓和打掃房間喔！</p>
+            </div>
+
+            <div id="adopt-species-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+
+            <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/80 space-y-1.5">
+                <label for="adopt-pet-name" class="block text-xs font-extrabold text-slate-600">幫你的小夥伴取個可愛的名字：</label>
+                <input id="adopt-pet-name" type="text" maxlength="12" placeholder="輸入寵物名字..."
+                    class="w-full rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-base font-black text-slate-800 focus:outline-none focus:border-brand-500">
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2.5">
+                <button type="button" onclick="confirmAdoptPet()"
+                    class="flex-1 py-3.5 rounded-2xl bg-brand-600 hover:bg-brand-700 active:scale-98 text-white font-black text-base shadow-md transition">
+                    🎉 就決定是你了！開始領養
+                </button>
+                <button type="button" onclick="closeAdoptModal()"
+                    class="sm:w-auto px-4 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm transition">
+                    晚點再選
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== PET ROOM MODAL (Compact iPad Layout) ==================== -->
+    <div id="pet-room-modal" onclick="if(event.target===this) closePetRoom()"
+        class="hidden fixed inset-0 z-[60] bg-slate-900/55 backdrop-blur-[3px] flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-[2rem] max-w-lg w-full shadow-2xl overflow-hidden my-auto border border-slate-100">
+            <div class="px-5 py-3.5 bg-gradient-to-r from-amber-50 to-orange-50 border-b border-amber-200/70 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <div id="pet-room-owner" class="text-[11px] font-extrabold text-amber-700">Victoria 的寵物小屋</div>
+                    <div class="flex items-center gap-2">
+                        <h3 id="pet-room-name" class="text-lg font-black text-slate-800 truncate">小綠</h3>
+                        <button type="button" onclick="promptRenamePet()" class="text-[11px] font-bold text-slate-500 hover:text-brand-700 bg-white/80 px-2 py-0.5 rounded-lg border border-slate-200">
+                            ✏️ 改名
+                        </button>
+                        <span id="pet-room-level" class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-900 font-black text-xs">Lv.1</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <div class="px-3 py-1.5 rounded-xl bg-white border border-amber-200 shadow-2xs font-black text-sm text-amber-700 flex items-center gap-1">
+                        <span>🪙</span><span id="pet-room-coins">0</span>
+                    </div>
+                    <button type="button" onclick="closePetRoom()" aria-label="關閉寵物小屋"
+                        class="w-9 h-9 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 font-extrabold flex items-center justify-center">
+                        ✕
+                    </button>
+                </div>
+            </div>
+
+            <div id="pet-rename-box" class="hidden px-5 py-2.5 bg-amber-100/70 border-b border-amber-200 flex items-center gap-2">
+                <input id="pet-rename-input" type="text" maxlength="12"
+                    onkeydown="if(event.key==='Enter') savePetRename();"
+                    class="flex-1 rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-sm font-bold text-slate-800 focus:outline-none">
+                <button type="button" onclick="savePetRename()" class="px-3.5 py-1.5 rounded-xl bg-brand-600 text-white font-extrabold text-xs">儲存</button>
+                <button type="button" onclick="document.getElementById('pet-rename-box').classList.add('hidden')" class="px-2.5 py-1.5 rounded-xl bg-white text-slate-600 font-bold text-xs">取消</button>
+            </div>
+
+            <div class="p-3.5 sm:p-4 space-y-2.5">
+                <div id="pet-xmas-gift-banner"
+                    class="hidden rounded-2xl px-3.5 py-2.5 bg-gradient-to-r from-red-500 via-rose-500 to-emerald-600 text-white shadow-sm flex items-center justify-between gap-2">
+                    <div class="min-w-0 text-xs sm:text-sm font-black truncate">
+                        🎄 聖誕禮物盒：免費領 500 金幣逛聖誕商店！
+                    </div>
+                    <button type="button" onclick="claimChristmasGift()"
+                        class="shrink-0 px-3 py-1.5 rounded-xl bg-amber-300 hover:bg-amber-200 active:scale-95 text-slate-900 font-black text-xs shadow transition">
+                        🎁 領 +500 🪙
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-2.5">
+                    <span id="pet-room-xp-text" class="text-[11px] font-extrabold text-slate-500 whitespace-nowrap">親密度 0/40</span>
+                    <div class="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                        <div id="pet-room-xp-bar" class="h-full bg-gradient-to-r from-amber-400 to-orange-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div id="pet-room-stage" class="relative rounded-3xl bg-gradient-to-b from-teal-50 via-amber-50/40 to-amber-100/70 border border-teal-200/70 pt-3 pb-3.5 px-4 flex flex-col items-center overflow-hidden select-none">
+                    <div id="pet-room-decor" class="absolute inset-0 pointer-events-none"></div>
+                    <div id="pet-speech-bubble"
+                        class="relative z-10 mb-1 px-3.5 py-1.5 rounded-2xl bg-white/95 border border-slate-200/80 shadow-xs text-xs font-extrabold text-slate-700 text-center max-w-[92%]">
+                        今天一起努力算數學吧！🌟
+                    </div>
+                    <div id="pet-stage-character"
+                        onclick="petScratchAction(false)"
+                        onpointermove="if(event.buttons>0 || event.pointerType==='touch' || event.pointerType==='pen'){ petScratchAction(true); }"
+                        title="點一下或滑動幫牠抓抓！"
+                        class="relative z-10 cursor-pointer pet-idle-anim touch-none"></div>
+                    <div id="pet-dirt-layer" class="absolute inset-0 z-20 pointer-events-none [&>button]:pointer-events-auto"></div>
+                    <div id="pet-fx-layer" class="absolute inset-0 z-30 pointer-events-none overflow-hidden"></div>
+                    <div id="pet-room-tip" class="relative z-10 mt-0.5 text-[10px] font-bold text-teal-800/70">
+                        💡 點點寵物就可以幫牠抓抓喔！
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2">
+                    <div class="bg-slate-50 rounded-xl p-2 border border-slate-100 space-y-1">
+                        <div class="flex items-center justify-between text-[11px] font-extrabold">
+                            <span class="text-slate-600">🍖 飽足</span>
+                            <span id="pet-val-hunger" class="text-orange-600">80%</span>
+                        </div>
+                        <div class="h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                            <div id="pet-bar-hunger" class="h-full bg-orange-400 rounded-full transition-all duration-300" style="width: 80%"></div>
+                        </div>
+                    </div>
+                    <div class="bg-slate-50 rounded-xl p-2 border border-slate-100 space-y-1">
+                        <div class="flex items-center justify-between text-[11px] font-extrabold">
+                            <span class="text-slate-600">💕 開心</span>
+                            <span id="pet-val-happy" class="text-pink-600">85%</span>
+                        </div>
+                        <div class="h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                            <div id="pet-bar-happy" class="h-full bg-pink-400 rounded-full transition-all duration-300" style="width: 85%"></div>
+                        </div>
+                    </div>
+                    <div class="bg-slate-50 rounded-xl p-2 border border-slate-100 space-y-1">
+                        <div class="flex items-center justify-between text-[11px] font-extrabold">
+                            <span class="text-slate-600">✨ 整潔</span>
+                            <span id="pet-val-clean" class="text-sky-600">88%</span>
+                        </div>
+                        <div class="h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                            <div id="pet-bar-clean" class="h-full bg-sky-400 rounded-full transition-all duration-300" style="width: 88%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-2xl">
+                    <button type="button" id="btn-pet-tab-care" onclick="switchPetRoomTab('care')"
+                        class="py-2 px-3 rounded-xl text-xs sm:text-sm font-black bg-white text-brand-700 shadow-xs transition">
+                        🍪 零食與照顧
+                    </button>
+                    <button type="button" id="btn-pet-tab-xmas" onclick="switchPetRoomTab('xmas')"
+                        class="py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold text-red-700 hover:text-red-800 transition">
+                        🎄 聖誕打扮＆小木屋
+                    </button>
+                </div>
+
+                <div id="pet-panel-care" class="space-y-2.5">
+                    <div id="pet-snacks-grid" class="grid grid-cols-2 gap-2"></div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" onclick="petScratchAction(false)"
+                            class="px-3 py-2.5 rounded-2xl bg-pink-100 hover:bg-pink-200 active:scale-95 text-pink-900 font-extrabold text-xs transition flex items-center justify-center gap-1">
+                            <span>✋</span><span>抓抓 (免費)</span>
+                        </button>
+                        <button type="button" id="btn-pet-sweep" onclick="cleanPetFloor(3)"
+                            class="px-3 py-2.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-extrabold text-xs transition">
+                            🧹 打掃
+                        </button>
+                        <button type="button" id="btn-pet-bath" onclick="givePetBubbleBath()"
+                            class="px-3 py-2.5 rounded-2xl bg-sky-500 hover:bg-sky-600 active:scale-95 text-white font-extrabold text-xs shadow-sm transition flex items-center justify-center gap-1">
+                            <span>🫧</span><span>泡泡澡 🪙20</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="pet-panel-xmas" class="hidden space-y-2.5">
+                    <div class="space-y-1.5">
+                        <div class="text-[11px] font-black text-red-700">🎅 聖誕打扮（帽子與圍巾可一起戴）</div>
+                        <div id="pet-xmas-outfits-grid" class="grid grid-cols-2 gap-2"></div>
+                    </div>
+                    <div class="space-y-1.5">
+                        <div class="text-[11px] font-black text-emerald-700">🏡 聖誕房間主題</div>
+                        <div id="pet-xmas-rooms-grid" class="grid grid-cols-3 gap-2"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== BACKUP / RESTORE MODAL ==================== -->
+    <div id="backup-modal" onclick="if(event.target===this) closeBackupModal()"
+        class="hidden fixed inset-0 z-[80] bg-slate-900/55 backdrop-blur-[2px] flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-black text-slate-800">💾 備份 / 還原雙人進度</h3>
+                <button onclick="closeBackupModal()" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold">✕</button>
+            </div>
+            <p class="text-xs text-slate-500 leading-relaxed">
+                包含 Victoria 與 Amelia 在「數學探險室」的所有星星、金幣與寵物進度（與英文單字探險室完全獨立）。
+            </p>
+            <textarea id="backup-code-textarea" rows="4" placeholder="貼上備份碼即可還原..."
+                class="w-full rounded-2xl border border-slate-300 p-3 text-xs font-mono text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+            <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="copyBackupCode()"
+                    class="flex-1 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-xs sm:text-sm transition">
+                    📋 複製目前備份碼
+                </button>
+                <button type="button" onclick="restoreBackupCode()"
+                    class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm transition">
+                    📥 套用貼上的備份碼
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== ACHIEVEMENTS MODAL ==================== -->
+    <div id="achievements-modal" onclick="if(event.target===this) closeAchievementsModal()"
+        class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-5 border border-slate-100">
+            <div class="flex items-center justify-between">
+                <h3 id="ach-modal-title" class="text-lg font-black text-slate-800">🏆 我的數學探險成就</h3>
+                <button onclick="closeAchievementsModal()" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold">✕</button>
+            </div>
+
+            <div class="bg-gradient-to-br from-teal-50 to-cyan-50 border border-teal-200/80 rounded-2xl p-4 flex items-center gap-4">
+                <div id="ach-rank-icon" class="w-16 h-16 rounded-2xl bg-white shadow-sm flex items-center justify-center text-4xl shrink-0">🌱</div>
+                <div class="flex-1 min-w-0">
+                    <div class="text-xs font-extrabold text-brand-700 uppercase">目前稱號</div>
+                    <div id="ach-rank-title" class="text-xl font-black text-slate-800">數學新手</div>
+                    <div id="ach-rank-next" class="text-xs font-semibold text-slate-600 mt-1">再收集 6 顆 ⭐ 升級！</div>
+                    <div class="w-full h-2 bg-white/80 rounded-full overflow-hidden mt-2">
+                        <div id="ach-rank-bar" class="h-full bg-brand-500 rounded-full transition-all" style="width: 10%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5 text-center">
+                <div class="bg-slate-50 rounded-2xl p-3 border border-slate-100">
+                    <div class="text-xl font-black text-amber-500" id="ach-total-stars">0</div>
+                    <div class="text-[11px] font-bold text-slate-500 mt-0.5">總收集 ⭐</div>
+                </div>
+                <div class="bg-slate-50 rounded-2xl p-3 border border-slate-100">
+                    <div class="text-xl font-black text-orange-500" id="ach-streak">0 天</div>
+                    <div class="text-[11px] font-bold text-slate-500 mt-0.5">連續練習 🔥</div>
+                </div>
+                <div class="bg-slate-50 rounded-2xl p-3 border border-slate-100">
+                    <div class="text-xl font-black text-emerald-600" id="ach-perfect-count">0</div>
+                    <div class="text-[11px] font-bold text-slate-500 mt-0.5">滿分金星 🌟</div>
+                </div>
+            </div>
+
+            <div class="text-xs text-slate-500 bg-slate-50 rounded-2xl p-3.5 leading-relaxed">
+                <strong>怎麼收集星星與金幣？</strong><br>
+                每個單元有 <strong>2 顆星</strong>：基礎計算達標（1⭐）與進階挖空達標（1⭐），滿分升級閃亮金星 🌟！每天首次通關不同單元就能賺金幣照顧小寵物！
+            </div>
+
+            <button onclick="closeAchievementsModal()"
+                class="w-full py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-sm transition">
+                繼續加油！
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== CUSTOM CONFIRMATION MODAL ==================== -->
+    <div id="custom-modal" onclick="if(event.target===this) closeModal()"
+        class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <h4 id="modal-title" class="text-lg font-black text-slate-800">確認一下</h4>
+            <p id="modal-body" class="text-sm text-slate-600 leading-relaxed"></p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">回去補寫</button>
+                <button id="modal-confirm-btn" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm">直接批改</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="./js/pet.js"></script>
+    <script src="./js/math-engine.js"></script>
+    <script src="./js/scratchpad.js"></script>
+    <script src="./js/app.js"></script>
+</body>
+</html>
