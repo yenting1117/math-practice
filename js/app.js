@@ -823,12 +823,13 @@ function renderQuestionsList() {
                         <button type="button" onclick="setPadEraser('q-${idx}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">橡皮擦</button>
                     </div>
                     <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="expandPadHeight('q-${idx}', 'q-pad-canvas-${idx}')" class="px-2.5 py-1 rounded-lg bg-brand-50 hover:bg-brand-100 font-bold text-brand-700">加高 ↕</button>
                         <button type="button" onclick="undoPad('q-${idx}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">復原</button>
                         <button type="button" onclick="togglePadGrid('q-${idx}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">格線</button>
                         <button type="button" onclick="clearPad('q-${idx}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 font-bold text-rose-700">清空</button>
                     </div>
                 </div>
-                <canvas id="q-pad-canvas-${idx}" class="w-full h-52 sm:h-60 rounded-2xl border-2 border-slate-200 bg-white cursor-crosshair"></canvas>
+                <canvas id="q-pad-canvas-${idx}" class="w-full h-[380px] sm:h-[440px] rounded-2xl border-2 border-slate-200 bg-white cursor-crosshair"></canvas>
             </div>
         </article>
     `).join("");
@@ -1071,12 +1072,21 @@ function toggleDockScratchpad() {
         if (!window.MathScratchpad.get("dock")) {
             window.MathScratchpad.mount("dock", document.getElementById("dock-pad-canvas"), {
                 pencilOnly: globalPencilOnly,
-                gridSize: 28
+                gridSize: 34
             });
         } else {
             window.MathScratchpad.get("dock").resize();
         }
     }
+}
+
+function expandPadHeight(padId, canvasId) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    const currentH = canvas.getBoundingClientRect().height || 440;
+    const nextH = currentH >= 760 ? 440 : Math.min(800, Math.round(currentH + 180));
+    canvas.style.height = `${nextH}px`;
+    window.MathScratchpad.get(padId)?.resize();
 }
 
 function toggleGlobalPencilOnly() {

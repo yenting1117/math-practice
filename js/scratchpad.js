@@ -16,7 +16,7 @@
             this.isEraser = false;
             this.showGrid = options.showGrid !== false;
             this.pencilOnly = Boolean(options.pencilOnly);
-            this.gridSize = options.gridSize || 28;
+            this.gridSize = options.gridSize || 34;
             this._activePointerId = null;
 
             this._bindEvents();
