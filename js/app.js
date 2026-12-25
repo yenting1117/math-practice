@@ -814,13 +814,13 @@ function renderQuestionsList() {
 
             <!-- Per-Question Inline Scratchpad (Hidden by default) -->
             <div id="q-pad-wrap-${idx}" class="hidden pt-2 border-t border-slate-100 space-y-2">
-                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div class="flex items-center gap-1.5">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs" data-pad-toolbar="q-${idx}">
+                    <div class="flex items-center gap-2">
                         <span class="font-bold text-slate-400">筆色：</span>
-                        <button type="button" onclick="setPadColor('q-${idx}', '#0f172a')" class="w-6 h-6 rounded-full bg-slate-900 border-2 border-slate-300" title="深色"></button>
-                        <button type="button" onclick="setPadColor('q-${idx}', '#0d9488')" class="w-6 h-6 rounded-full bg-teal-600 border-2 border-white shadow-xs" title="湖水綠"></button>
-                        <button type="button" onclick="setPadColor('q-${idx}', '#e11d48')" class="w-6 h-6 rounded-full bg-rose-600 border-2 border-white shadow-xs" title="紅色"></button>
-                        <button type="button" onclick="setPadEraser('q-${idx}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">橡皮擦</button>
+                        <button type="button" data-pad-tool="#0f172a" onclick="setPadColor('q-${idx}', '#0f172a')" class="w-6 h-6 rounded-full bg-slate-900 ring-2 ring-offset-2 ring-brand-500 scale-110 transition" title="深色"></button>
+                        <button type="button" data-pad-tool="#0d9488" onclick="setPadColor('q-${idx}', '#0d9488')" class="w-6 h-6 rounded-full bg-teal-600 border-2 border-white shadow-xs transition" title="湖水綠"></button>
+                        <button type="button" data-pad-tool="#e11d48" onclick="setPadColor('q-${idx}', '#e11d48')" class="w-6 h-6 rounded-full bg-rose-600 border-2 border-white shadow-xs transition" title="紅色"></button>
+                        <button type="button" data-pad-tool="eraser" onclick="setPadEraser('q-${idx}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 transition">橡皮擦</button>
                     </div>
                     <div class="flex items-center gap-1.5">
                         <button type="button" onclick="expandPadHeight('q-${idx}', 'q-pad-canvas-${idx}')" class="px-2.5 py-1 rounded-lg bg-brand-50 hover:bg-brand-100 font-bold text-brand-700">加高 ↕</button>
@@ -829,7 +829,9 @@ function renderQuestionsList() {
                         <button type="button" onclick="clearPad('q-${idx}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 font-bold text-rose-700">清空</button>
                     </div>
                 </div>
-                <canvas id="q-pad-canvas-${idx}" class="w-full h-[380px] sm:h-[440px] rounded-2xl border-2 border-slate-200 bg-white cursor-crosshair"></canvas>
+                <div class="relative select-none">
+                    <canvas id="q-pad-canvas-${idx}" class="w-full h-[380px] sm:h-[440px] rounded-2xl border-2 border-slate-200 bg-white cursor-crosshair transition-colors"></canvas>
+                </div>
             </div>
         </article>
     `).join("");
@@ -1099,11 +1101,32 @@ function toggleGlobalPencilOnly() {
         : "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition";
 }
 
+function updatePadToolbarUI(id, activeTool) {
+    const bar = document.querySelector(`[data-pad-toolbar="${id}"]`);
+    if (!bar) return;
+    bar.querySelectorAll("[data-pad-tool]").forEach(btn => {
+        const tool = btn.getAttribute("data-pad-tool");
+        const isActive = tool === activeTool;
+        if (tool === "eraser") {
+            btn.className = isActive
+                ? "px-2.5 py-1 rounded-lg bg-amber-500 text-white font-extrabold shadow-xs transition"
+                : "px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 transition";
+        } else {
+            const bgCls = tool === "#0f172a" ? "bg-slate-900" : tool === "#0d9488" ? "bg-teal-600" : "bg-rose-600";
+            btn.className = isActive
+                ? `w-6 h-6 rounded-full ${bgCls} ring-2 ring-offset-2 ring-brand-500 scale-110 transition`
+                : `w-6 h-6 rounded-full ${bgCls} border-2 border-white shadow-xs transition`;
+        }
+    });
+}
+
 function setPadColor(id, color) {
     window.MathScratchpad.get(id)?.setColor(color);
+    updatePadToolbarUI(id, color);
 }
 function setPadEraser(id) {
     window.MathScratchpad.get(id)?.setEraser(true);
+    updatePadToolbarUI(id, "eraser");
 }
 function undoPad(id) {
     window.MathScratchpad.get(id)?.undo();
