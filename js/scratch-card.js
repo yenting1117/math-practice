@@ -174,87 +174,124 @@
         renderPetRoom();
     };
 
-    function initFoilCanvas(idx, card) {
-        const canvas = document.getElementById(`scratch-foil-${idx}`);
-        if (!canvas || card.cells[idx].revealed) return;
-        const rect = canvas.getBoundingClientRect();
-        const w = Math.max(70, Math.round(rect.width || 90));
-        const h = Math.max(58, Math.round(rect.height || 70));
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext("2d");
+    function initFoilCanvasesAndGrid(card) {
+        const grid = document.getElementById("scratch-card-grid");
+        if (!grid) return;
 
-        // Shiny silver metallic foil gradient
-        const grad = ctx.createLinearGradient(0, 0, w, h);
-        grad.addColorStop(0, "#cbd5e1");
-        grad.addColorStop(0.35, "#f1f5f9");
-        grad.addColorStop(0.65, "#94a3b8");
-        grad.addColorStop(1, "#e2e8f0");
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, w, h);
+        const cellStates = card.cells.map((cell, idx) => {
+            const canvas = document.getElementById(`scratch-foil-${idx}`);
+            if (!canvas || cell.revealed) return null;
+            const rect = canvas.getBoundingClientRect();
+            const w = Math.max(70, Math.round(rect.width || 90));
+            const h = Math.max(58, Math.round(rect.height || 70));
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
 
-        // Subtle diagonal sheen lines
-        ctx.strokeStyle = "rgba(255,255,255,0.45)";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(w * 0.15, 0); ctx.lineTo(0, h * 0.45);
-        ctx.moveTo(w * 0.75, 0); ctx.lineTo(w * 0.2, h);
-        ctx.stroke();
+            // Shiny silver metallic foil gradient
+            const grad = ctx.createLinearGradient(0, 0, w, h);
+            grad.addColorStop(0, "#cbd5e1");
+            grad.addColorStop(0.35, "#f1f5f9");
+            grad.addColorStop(0.65, "#94a3b8");
+            grad.addColorStop(1, "#e2e8f0");
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, w, h);
 
-        // Cute "?" mark
-        ctx.fillStyle = "#475569";
-        ctx.font = "900 20px Inter, sans-serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("?", w / 2, h / 2);
-
-        let scratching = false;
-        let moveCounter = 0;
-
-        const scratchAt = (clientX, clientY) => {
-            if (card.cells[idx].revealed) return;
-            const r = canvas.getBoundingClientRect();
-            const x = ((clientX - r.left) / r.width) * w;
-            const y = ((clientY - r.top) / r.height) * h;
-            ctx.save();
-            ctx.globalCompositeOperation = "destination-out";
+            // Subtle diagonal sheen lines
+            ctx.strokeStyle = "rgba(255,255,255,0.45)";
+            ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.arc(x, y, 16, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
+            ctx.moveTo(w * 0.15, 0); ctx.lineTo(0, h * 0.45);
+            ctx.moveTo(w * 0.75, 0); ctx.lineTo(w * 0.2, h);
+            ctx.stroke();
 
-            moveCounter++;
-            if (moveCounter % 4 === 0) {
-                const imgData = ctx.getImageData(0, 0, w, h).data;
-                let clearPixels = 0;
-                const totalSamples = Math.floor(imgData.length / 16);
-                for (let p = 3; p < imgData.length; p += 16) {
-                    if (imgData[p] === 0) clearPixels++;
-                }
-                if (clearPixels / Math.max(1, totalSamples) >= 0.42) {
-                    card.cells[idx].revealed = true;
-                    canvas.classList.add("hidden");
-                    playChime("pop");
-                    checkCardWinCondition();
+            // Cute "?" mark
+            ctx.fillStyle = "#475569";
+            ctx.font = "900 20px Inter, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("?", w / 2, h / 2);
+
+            return { idx, canvas, ctx, w, h, moveCounter: 0 };
+        });
+
+        const brushRadius = 20;
+
+        const scratchPointAcrossGrid = (clientX, clientY) => {
+            if (card.claimed) return;
+            for (const st of cellStates) {
+                if (!st || card.cells[st.idx].revealed) continue;
+                const r = st.canvas.getBoundingClientRect();
+                if (r.width === 0 || r.height === 0) continue;
+                // Hit-test with generous margin so sweeping across gaps scratches seamlessly
+                if (
+                    clientX < r.left - 8 ||
+                    clientX > r.right + 8 ||
+                    clientY < r.top - 8 ||
+                    clientY > r.bottom + 8
+                ) continue;
+
+                const x = ((clientX - r.left) / r.width) * st.w;
+                const y = ((clientY - r.top) / r.height) * st.h;
+                st.ctx.save();
+                st.ctx.globalCompositeOperation = "destination-out";
+                st.ctx.beginPath();
+                st.ctx.arc(x, y, brushRadius, 0, Math.PI * 2);
+                st.ctx.fill();
+                st.ctx.restore();
+
+                st.moveCounter++;
+                if (st.moveCounter % 3 === 0) {
+                    const imgData = st.ctx.getImageData(0, 0, st.w, st.h).data;
+                    let clearPixels = 0;
+                    const totalSamples = Math.floor(imgData.length / 16);
+                    for (let p = 3; p < imgData.length; p += 16) {
+                        if (imgData[p] === 0) clearPixels++;
+                    }
+                    if (clearPixels / Math.max(1, totalSamples) >= 0.40) {
+                        card.cells[st.idx].revealed = true;
+                        st.canvas.classList.add("hidden");
+                        playChime("pop");
+                        checkCardWinCondition();
+                    }
                 }
             }
         };
 
-        canvas.style.touchAction = "none";
-        canvas.addEventListener("pointerdown", (e) => {
+        // Unified grid-level touch & pointer lock: prevents iPad Safari from scrolling the modal or background page!
+        grid.style.touchAction = "none";
+        grid.style.webkitUserSelect = "none";
+        grid.style.userSelect = "none";
+        grid.style.webkitTouchCallout = "none";
+
+        grid.addEventListener("touchstart", (e) => { e.preventDefault(); }, { passive: false });
+        grid.addEventListener("touchmove", (e) => { e.preventDefault(); }, { passive: false });
+
+        let activePointerId = null;
+        grid.addEventListener("pointerdown", (e) => {
+            if (activePointerId !== null) return;
             e.preventDefault();
-            scratching = true;
-            try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
-            scratchAt(e.clientX, e.clientY);
+            activePointerId = e.pointerId;
+            try { grid.setPointerCapture(e.pointerId); } catch (_) {}
+            scratchPointAcrossGrid(e.clientX, e.clientY);
         });
-        canvas.addEventListener("pointermove", (e) => {
-            if (!scratching) return;
+
+        grid.addEventListener("pointermove", (e) => {
+            if (e.pointerId !== activePointerId) return;
             e.preventDefault();
-            scratchAt(e.clientX, e.clientY);
+            const events = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [e];
+            const list = events && events.length > 0 ? events : [e];
+            for (const ev of list) {
+                scratchPointAcrossGrid(ev.clientX, ev.clientY);
+            }
         });
-        const stop = () => { scratching = false; };
-        canvas.addEventListener("pointerup", stop);
-        canvas.addEventListener("pointercancel", stop);
+
+        const stopScratch = (e) => {
+            if (e.pointerId !== activePointerId) return;
+            activePointerId = null;
+        };
+        grid.addEventListener("pointerup", stopScratch);
+        grid.addEventListener("pointercancel", stopScratch);
     }
 
     window.renderScratchPanel = function() {
@@ -332,8 +369,8 @@
                 `;
 
             stageHtml = `
-                <div class="rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 border-2 border-amber-300 p-3 space-y-2.5">
-                    <div class="grid grid-cols-3 gap-2">${cellsHtml}</div>
+                <div class="rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 border-2 border-amber-300 p-3 space-y-2.5 touch-none select-none">
+                    <div id="scratch-card-grid" class="grid grid-cols-3 gap-2 touch-none select-none">${cellsHtml}</div>
                     ${footerHtml}
                 </div>
             `;
@@ -379,7 +416,7 @@
 
         if (card) {
             requestAnimationFrame(() => {
-                card.cells.forEach((_, idx) => initFoilCanvas(idx, card));
+                initFoilCanvasesAndGrid(card);
             });
         }
     };

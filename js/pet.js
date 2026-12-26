@@ -759,10 +759,12 @@ window.openPetRoom = function() {
     petSpeechOverride = null;
     renderPetRoom();
     document.getElementById("pet-room-modal").classList.remove("hidden");
+    document.body.style.overflow = "hidden";
 };
 
 window.closePetRoom = function() {
     document.getElementById("pet-room-modal").classList.add("hidden");
+    document.body.style.overflow = "";
     renderProfileHeaderUI();
 };
 
