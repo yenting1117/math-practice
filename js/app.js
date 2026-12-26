@@ -63,7 +63,10 @@ function createEmptyProfileState(defaultGradeId = "g4") {
         lastPracticeDate: null,
         coins: 30,
         claimedChristmas2026: false,
-        dailyCoinClaims: {}, // `${YYYY-MM-DD}::${unitId}::${stage}` -> { pass: bool, perfect: bool, retry: bool }
+        scratchTickets: 1,         // 1 free welcome trial scratch card per kid!
+        scratchPerfectProgress: 0, // 0..4 (every 5 first-try 100% earns +1 scratch card)
+        scratchWelcomeGranted: true,
+        dailyCoinClaims: {}, // `${YYYY-MM-DD}::${unitId}::${stage}` -> { firstSubmitted, firstScore, retryClaimed }
         progress: {},        // `${unitId}` -> { basic: 0|1|2, advanced: 0|1|2 } (1=pass star, 2=perfect gold star)
         pet: null
     };
@@ -127,12 +130,19 @@ function loadAppStorage() {
             PROFILES.forEach(p => {
                 const base = createEmptyProfileState(p.defaultGradeId);
                 const saved = parsed.profiles?.[p.id] || {};
-                appStorage.profiles[p.id] = {
+                const merged = {
                     ...base,
                     ...saved,
                     progress: saved.progress || {},
                     dailyCoinClaims: saved.dailyCoinClaims || {}
                 };
+                // Grant 1 free welcome scratch card to existing profiles migrating to scratch-card update!
+                if (!saved.scratchWelcomeGranted) {
+                    merged.scratchWelcomeGranted = true;
+                    merged.scratchTickets = (Number(saved.scratchTickets) || 0) + 1;
+                    merged.scratchPerfectProgress = Number(saved.scratchPerfectProgress) || 0;
+                }
+                appStorage.profiles[p.id] = merged;
             });
         }
     } catch (e) {
@@ -692,6 +702,17 @@ window.calculateMathCoinReward = function(claim, { isRetryRound: retryMode, corr
     return { score, isPerfect, earnedCoins, coinNote };
 };
 
+window.recordFirstTryPerfectForScratch = function(profile) {
+    profile.scratchPerfectProgress = (Number(profile.scratchPerfectProgress) || 0) + 1;
+    let earnedTicket = false;
+    if (profile.scratchPerfectProgress >= 5) {
+        profile.scratchPerfectProgress -= 5;
+        profile.scratchTickets = (Number(profile.scratchTickets) || 0) + 1;
+        earnedTicket = true;
+    }
+    return { earnedTicket, progress: profile.scratchPerfectProgress, tickets: profile.scratchTickets || 0 };
+};
+
 function renderVerticalInputHtml(q, qIdx) {
     const v = q.vertical;
     const maxLen = Math.max(v.top.length, v.bottom.length, v.result.length) + 1;
@@ -1037,7 +1058,18 @@ function gradeCurrentQuiz() {
     if (reward.earnedCoins > 0) {
         st.coins = (st.coins || 0) + reward.earnedCoins;
     }
-    const coinNote = reward.coinNote;
+
+    // Every 5 first-try 100% perfects (reward.earnedCoins === 200) earns +1 scratch card!
+    let scratchNote = "";
+    if (reward.earnedCoins === 200) {
+        const res = window.recordFirstTryPerfectForScratch(st);
+        if (res.earnedTicket) {
+            scratchNote = ` ｜ 🎟️ 集滿 5 次一次全對！獲得 +1 張刮刮卡！`;
+        } else {
+            scratchNote = ` ｜ 🎟️ 刮刮卡集點 ${res.progress} / 5`;
+        }
+    }
+    const coinNote = reward.coinNote + scratchNote;
 
     saveAppStorage();
     renderProfileHeaderUI();

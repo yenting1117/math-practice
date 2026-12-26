@@ -569,14 +569,19 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-2xl">
+                <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-2xl">
                     <button type="button" id="btn-pet-tab-care" onclick="switchPetRoomTab('care')"
-                        class="py-2 px-3 rounded-xl text-xs sm:text-sm font-black bg-white text-brand-700 shadow-xs transition">
-                        🍪 零食與照顧
+                        class="py-2 px-2 rounded-xl text-xs font-black bg-white text-brand-700 shadow-xs transition">
+                        🍪 零食照顧
                     </button>
                     <button type="button" id="btn-pet-tab-xmas" onclick="switchPetRoomTab('xmas')"
-                        class="py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold text-red-700 hover:text-red-800 transition">
-                        🎄 聖誕打扮＆小木屋
+                        class="py-2 px-2 rounded-xl text-xs font-extrabold text-red-700 hover:text-red-800 transition">
+                        🎄 聖誕小木屋
+                    </button>
+                    <button type="button" id="btn-pet-tab-scratch" onclick="switchPetRoomTab('scratch')"
+                        class="py-2 px-2 rounded-xl text-xs font-extrabold text-amber-800 hover:text-amber-950 transition flex items-center justify-center gap-1">
+                        <span>🎟️ 刮刮樂</span>
+                        <span id="pet-scratch-badge" class="hidden px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black leading-none">1</span>
                     </button>
                 </div>
 
@@ -608,6 +613,9 @@
                         <div id="pet-xmas-rooms-grid" class="grid grid-cols-3 gap-2"></div>
                     </div>
                 </div>
+
+                <!-- Panel C: 9-Cell Scratch-Off Card & Limited Outfits Collection -->
+                <div id="pet-panel-scratch" class="hidden space-y-2.5"></div>
             </div>
         </div>
     </div>
@@ -700,6 +708,7 @@
     </div>
 
     <script src="./js/pet.js"></script>
+    <script src="./js/scratch-card.js"></script>
     <script src="./js/math-engine.js"></script>
     <script src="./js/scratchpad.js"></script>
     <script src="./js/app.js"></script>

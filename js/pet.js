@@ -135,6 +135,52 @@ window.PET_OUTFITS = [
     }
 ];
 
+// Scratch-Card Exclusive Limited Outfits (Easily extensible in the future!)
+window.PET_SCRATCH_OUTFITS = [
+    {
+        id: "gold-crown",
+        slot: "hat",
+        emoji: "👑",
+        name: "黃金小皇冠",
+        desc: "閃亮寶石皇冠，全對小王者專屬！"
+    },
+    {
+        id: "flower-crown",
+        slot: "hat",
+        emoji: "🌸",
+        name: "春天花花冠",
+        desc: "粉嫩小花環，戴起來超可愛！"
+    },
+    {
+        id: "cool-shades",
+        slot: "face",
+        emoji: "🕶️",
+        name: "酷酷太陽眼鏡",
+        desc: "可與帽子、圍巾同時穿戴！"
+    },
+    {
+        id: "angel-halo",
+        slot: "hat",
+        emoji: "😇",
+        name: "閃亮天使光環",
+        desc: "頭頂發光的金色小光環！"
+    },
+    {
+        id: "grad-cap",
+        slot: "hat",
+        emoji: "🎓",
+        name: "小小博士帽",
+        desc: "數學小博士的榮譽學士帽！"
+    },
+    {
+        id: "star-bowtie",
+        slot: "neck",
+        emoji: "⭐",
+        name: "星星魔法領結",
+        desc: "湖水綠緞帶＋閃亮金星領結！"
+    }
+];
+
 window.PET_ROOMS = [
     {
         id: "cozy",
@@ -179,6 +225,7 @@ window.createDefaultPet = function(species, customName) {
         level: 1,
         ownedItems: ["cozy"],
         equippedHat: null,
+        equippedFace: null,
         equippedNeck: null,
         equippedRoom: "cozy",
         lastUpdateTs: Date.now(),
@@ -194,6 +241,7 @@ window.ensurePetChristmasFields = function(pet) {
     if (!Array.isArray(pet.ownedItems)) pet.ownedItems = ["cozy"];
     if (!pet.ownedItems.includes("cozy")) pet.ownedItems.push("cozy");
     if (pet.equippedHat === undefined) pet.equippedHat = null;
+    if (pet.equippedFace === undefined) pet.equippedFace = null;
     if (pet.equippedNeck === undefined) pet.equippedNeck = null;
     if (!pet.equippedRoom) pet.equippedRoom = "cozy";
 };
@@ -231,6 +279,7 @@ window.refreshPetStatus = function(pet) {
 
 window.petNeedsAttention = function(pet, profile) {
     if (profile && !profile.claimedChristmas2026) return true;
+    if (profile && (profile.scratchTickets || 0) > 0) return true;
     if (!pet) return true;
     return pet.hunger < 55 || pet.happiness < 55 || pet.cleanliness < 60 || (pet.dirtSpots || 0) > 0;
 };
@@ -247,12 +296,13 @@ window.addPetXp = function(pet, amount) {
     return leveledUp;
 };
 
-// ==================== CHRISTMAS OUTFIT SVG OVERLAYS ====================
+// ==================== OUTFIT SVG OVERLAYS (Christmas + Scratch-Card Limited) ====================
 function renderPetOutfitOverlay(species, equip) {
     if (!equip) return "";
     const hat = equip.equippedHat || null;
+    const face = equip.equippedFace || null;
     const neck = equip.equippedNeck || null;
-    if (!hat && !neck) return "";
+    if (!hat && !face && !neck) return "";
 
     const hatOffsetY = {
         dino: -4,
@@ -265,6 +315,7 @@ function renderPetOutfitOverlay(species, equip) {
 
     let overlay = "";
 
+    // Neck slot: Christmas Scarf OR Star Magic Bowtie
     if (neck === "scarf") {
         overlay += `
         <g>
@@ -282,8 +333,30 @@ function renderPetOutfitOverlay(species, equip) {
             <path d="M126 142 Q124 148 126 155" stroke="#16a34a" stroke-width="5.5" stroke-linecap="round" fill="none"/>
             <ellipse cx="128" cy="144" rx="9" ry="7" fill="#ef4444" stroke="#991b1b" stroke-width="2"/>
         </g>`;
+    } else if (neck === "star-bowtie") {
+        overlay += `
+        <g>
+            <path d="M100 146 C80 132 68 140 72 153 C75 162 88 158 100 150 Z" fill="#0d9488" stroke="#0f766e" stroke-width="2.2"/>
+            <path d="M100 146 C120 132 132 140 128 153 C125 162 112 158 100 150 Z" fill="#0d9488" stroke="#0f766e" stroke-width="2.2"/>
+            <polygon points="100,136 103.5,144 112,144.5 105.5,150 107.5,158 100,153.5 92.5,158 94.5,150 88,144.5 96.5,144" fill="#facc15" stroke="#d97706" stroke-width="1.8" stroke-linejoin="round"/>
+        </g>`;
     }
 
+    // Face slot: Cool Sunglasses (wearable together with any hat or neck item!)
+    if (face === "cool-shades") {
+        overlay += `
+        <g>
+            <line x1="50" y1="98" x2="62" y2="100" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>
+            <line x1="150" y1="98" x2="138" y2="100" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>
+            <rect x="59" y="92" width="35" height="21" rx="8" fill="#0f172a" stroke="#334155" stroke-width="2.5"/>
+            <rect x="106" y="92" width="35" height="21" rx="8" fill="#0f172a" stroke="#334155" stroke-width="2.5"/>
+            <path d="M94 99 Q100 95 106 99" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>
+            <line x1="66" y1="98" x2="74" y2="106" stroke="#38bdf8" stroke-width="2.8" stroke-linecap="round" opacity="0.8"/>
+            <line x1="113" y1="98" x2="121" y2="106" stroke="#38bdf8" stroke-width="2.8" stroke-linecap="round" opacity="0.8"/>
+        </g>`;
+    }
+
+    // Hat slot: Christmas & Scratch-Card Limited Headgear
     if (hat === "santa-hat") {
         overlay += `
         <g transform="translate(0, ${hatOffsetY})">
@@ -313,6 +386,47 @@ function renderPetOutfitOverlay(species, equip) {
             <path d="M105 62 L116 78 L106 74 Z" fill="#dc2626"/>
             <circle cx="100" cy="61" r="8" fill="#facc15" stroke="#d97706" stroke-width="2.2"/>
             <circle cx="97.5" cy="58.5" r="2.2" fill="#fef9c3"/>
+        </g>`;
+    } else if (hat === "gold-crown") {
+        overlay += `
+        <g transform="translate(0, ${hatOffsetY})">
+            <polygon points="66,64 62,30 84,48 100,22 116,48 138,30 134,64" fill="#facc15" stroke="#d97706" stroke-width="2.6" stroke-linejoin="round"/>
+            <rect x="64" y="58" width="72" height="10" rx="5" fill="#eab308" stroke="#b45309" stroke-width="2"/>
+            <circle cx="100" cy="48" r="5" fill="#f43f5e"/>
+            <circle cx="80" cy="52" r="3.8" fill="#38bdf8"/>
+            <circle cx="120" cy="52" r="3.8" fill="#38bdf8"/>
+            <circle cx="62" cy="28" r="4" fill="#fef08a" stroke="#d97706" stroke-width="1.5"/>
+            <circle cx="100" cy="20" r="4.5" fill="#fef08a" stroke="#d97706" stroke-width="1.5"/>
+            <circle cx="138" cy="28" r="4" fill="#fef08a" stroke="#d97706" stroke-width="1.5"/>
+        </g>`;
+    } else if (hat === "flower-crown") {
+        overlay += `
+        <g transform="translate(0, ${hatOffsetY})">
+            <path d="M62 66 Q100 50 138 66" fill="none" stroke="#16a34a" stroke-width="6" stroke-linecap="round"/>
+            <circle cx="72" cy="60" r="9.5" fill="#f472b6" stroke="#db2777" stroke-width="1.5"/>
+            <circle cx="72" cy="60" r="3.5" fill="#fef08a"/>
+            <circle cx="90" cy="55" r="10.5" fill="#fef08a" stroke="#eab308" stroke-width="1.5"/>
+            <circle cx="90" cy="55" r="3.8" fill="#fb923c"/>
+            <circle cx="110" cy="55" r="10.5" fill="#c084fc" stroke="#9333ea" stroke-width="1.5"/>
+            <circle cx="110" cy="55" r="3.8" fill="#fef08a"/>
+            <circle cx="128" cy="60" r="9.5" fill="#fb7185" stroke="#e11d48" stroke-width="1.5"/>
+            <circle cx="128" cy="60" r="3.5" fill="#fef08a"/>
+        </g>`;
+    } else if (hat === "angel-halo") {
+        overlay += `
+        <g transform="translate(0, ${hatOffsetY - 6})">
+            <ellipse cx="100" cy="36" rx="34" ry="10" fill="none" stroke="#fde047" stroke-width="9" opacity="0.45"/>
+            <ellipse cx="100" cy="36" rx="34" ry="10" fill="none" stroke="#facc15" stroke-width="5"/>
+            <ellipse cx="100" cy="36" rx="34" ry="10" fill="none" stroke="#fef9c3" stroke-width="1.8"/>
+        </g>`;
+    } else if (hat === "grad-cap") {
+        overlay += `
+        <g transform="translate(0, ${hatOffsetY})">
+            <rect x="70" y="50" width="60" height="16" rx="4" fill="#1e293b" stroke="#0f172a" stroke-width="2"/>
+            <polygon points="100,26 150,44 100,60 50,44" fill="#334155" stroke="#0f172a" stroke-width="2.2" stroke-linejoin="round"/>
+            <circle cx="100" cy="43" r="3.5" fill="#facc15"/>
+            <path d="M100 43 L138 50 L141 68" fill="none" stroke="#facc15" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="141" cy="70" r="4.5" fill="#eab308"/>
         </g>`;
     }
 
@@ -843,6 +957,33 @@ window.buyOrSelectPetRoom = function(roomId) {
     setTempPetMood("happy", `切換到「${room.name}」囉！✨`, 1500);
 };
 
+window.toggleScratchOutfit = function(itemId) {
+    const profile = getActiveProfileState();
+    const pet = profile.pet;
+    const item = window.PET_SCRATCH_OUTFITS.find(o => o.id === itemId);
+    if (!pet || !item) return;
+    window.ensurePetChristmasFields(pet);
+    if (!pet.ownedItems.includes(item.id)) {
+        setTempPetMood("idle", `「${item.name}」是刮刮卡限定裝扮喔！快集滿 5 次全對來刮刮看！🎟️`, 2000);
+        return;
+    }
+    if (item.slot === "hat") pet.equippedHat = pet.equippedHat === item.id ? null : item.id;
+    else if (item.slot === "face") pet.equippedFace = pet.equippedFace === item.id ? null : item.id;
+    else if (item.slot === "neck") pet.equippedNeck = pet.equippedNeck === item.id ? null : item.id;
+    saveAppStorage();
+    playChime("pop");
+    const isNowOn = pet.equippedHat === item.id || pet.equippedFace === item.id || pet.equippedNeck === item.id;
+    setTempPetMood("happy", isNowOn ? `戴上限定「${item.name}」囉！超帥超可愛！✨` : `先把「${item.name}」收進衣櫃囉！`, 1600);
+    renderProfileHeaderUI();
+};
+
+window.setTempPetMoodPublic = function(mood, speech, durationMs = 2000) {
+    setTempPetMood(mood, speech, durationMs);
+};
+window.spawnPetEffectPublic = function(emoji, count = 4) {
+    spawnPetEffect(emoji, count);
+};
+
 window.renderPetRoom = function() {
     const profile = getActiveProfileState();
     const pet = profile.pet;
@@ -899,14 +1040,35 @@ window.renderPetRoom = function() {
     setBar("clean", pet.cleanliness);
 
     const isCare = petRoomActiveTab === "care";
+    const isXmas = petRoomActiveTab === "xmas";
+    const isScratch = petRoomActiveTab === "scratch";
+
     document.getElementById("pet-panel-care").classList.toggle("hidden", !isCare);
-    document.getElementById("pet-panel-xmas").classList.toggle("hidden", isCare);
+    document.getElementById("pet-panel-xmas").classList.toggle("hidden", !isXmas);
+    document.getElementById("pet-panel-scratch")?.classList.toggle("hidden", !isScratch);
+
     document.getElementById("btn-pet-tab-care").className = isCare
-        ? "py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black bg-white text-brand-700 shadow-xs transition"
-        : "py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold text-slate-600 hover:text-slate-900 transition";
-    document.getElementById("btn-pet-tab-xmas").className = !isCare
-        ? "py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black bg-gradient-to-r from-red-500 to-emerald-600 text-white shadow-xs transition"
-        : "py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold text-red-700 hover:text-red-800 transition";
+        ? "py-2 px-2 rounded-xl text-xs font-black bg-white text-brand-700 shadow-xs transition"
+        : "py-2 px-2 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 transition";
+    document.getElementById("btn-pet-tab-xmas").className = isXmas
+        ? "py-2 px-2 rounded-xl text-xs font-black bg-gradient-to-r from-red-500 to-emerald-600 text-white shadow-xs transition"
+        : "py-2 px-2 rounded-xl text-xs font-extrabold text-red-700 hover:text-red-800 transition";
+    const scratchTabBtn = document.getElementById("btn-pet-tab-scratch");
+    if (scratchTabBtn) {
+        scratchTabBtn.className = isScratch
+            ? "py-2 px-2 rounded-xl text-xs font-black bg-gradient-to-r from-amber-400 to-orange-500 text-slate-900 shadow-xs transition flex items-center justify-center gap-1"
+            : "py-2 px-2 rounded-xl text-xs font-extrabold text-amber-800 hover:text-amber-950 transition flex items-center justify-center gap-1";
+    }
+    const scratchBadge = document.getElementById("pet-scratch-badge");
+    if (scratchBadge) {
+        const tickets = profile.scratchTickets || 0;
+        scratchBadge.textContent = tickets;
+        scratchBadge.classList.toggle("hidden", tickets <= 0);
+    }
+
+    if (isScratch && typeof window.renderScratchPanel === "function") {
+        window.renderScratchPanel();
+    }
 
     const snacksEl = document.getElementById("pet-snacks-grid");
     snacksEl.innerHTML = window.PET_SNACKS.map(s => {
