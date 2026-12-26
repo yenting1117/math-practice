@@ -612,7 +612,85 @@ function startNewQuizRound(retryOnly = false, missedList = null) {
     document.getElementById("quiz-score-banner").classList.add("hidden");
     renderQuestionsList();
     updateProgressBar();
+    updateSubmitReminder();
 }
+
+function getTodayClaimForCurrent() {
+    const st = getActiveProfileState();
+    const today = getTodayStr();
+    const claimKey = `${today}::${currentUnitId}::${currentStage}`;
+    const rawClaim = st.dailyCoinClaims[claimKey] || {};
+    const claim = {
+        firstSubmitted: Boolean(rawClaim.firstSubmitted || rawClaim.pass || rawClaim.perfect),
+        firstScore: typeof rawClaim.firstScore === "number" ? rawClaim.firstScore : (rawClaim.perfect ? 100 : (rawClaim.pass ? 80 : 0)),
+        retryClaimed: Boolean(rawClaim.retryClaimed || rawClaim.retry)
+    };
+    st.dailyCoinClaims[claimKey] = claim;
+    return claim;
+}
+
+function updateSubmitReminder() {
+    const el = document.getElementById("submit-check-reminder");
+    if (!el) return;
+    const claim = getTodayClaimForCurrent();
+    if (isRetryRound) {
+        el.textContent = "把錯題全部訂正對，即可獲得 +10 🪙 訂正獎勵！";
+        el.className = "text-xs sm:text-sm font-bold text-slate-600 text-center";
+    } else if (!claim.firstSubmitted) {
+        el.textContent = "一次全對直接領 200 🪙（含 +100 全對大獎勵），送出前再檢查一下喔！";
+        el.className = "text-xs sm:text-sm font-extrabold text-brand-700 text-center";
+    } else {
+        el.textContent = "今天此關首戰已結算，可繼續練手感，或換別的單元拚一次全對 200 🪙！";
+        el.className = "text-xs sm:text-sm font-bold text-slate-500 text-center";
+    }
+}
+
+window.calculateMathCoinReward = function(claim, { isRetryRound: retryMode, correctCount, total }) {
+    const score = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+    const isPerfect = correctCount === total && total > 0;
+    let earnedCoins = 0;
+    let coinNote = "";
+
+    if (!retryMode) {
+        if (!claim.firstSubmitted) {
+            claim.firstSubmitted = true;
+            claim.firstScore = score;
+            if (isPerfect) {
+                earnedCoins = 200;
+                coinNote = "🪙 一次全對大獎勵！獲得 100 + 100 = +200 金幣！";
+            } else if (score >= 60) {
+                earnedCoins = score;
+                coinNote = `🪙 首戰 ${score} 分獲得 +${score} 金幣！（訂正到全對可再領 +10 🪙）`;
+            } else {
+                earnedCoins = 0;
+                coinNote = "未達 60 分門檻不發首戰金幣；把錯題訂正到全對可領 +10 🪙 鼓勵喔！";
+            }
+        } else if (isPerfect && claim.firstScore < 100 && !claim.retryClaimed) {
+            claim.retryClaimed = true;
+            earnedCoins = 10;
+            coinNote = "🪙 今日首戰已結算，重練全對獲得 +10 訂正金幣！（明天首戰可再拚一次全對 200 🪙）";
+        } else {
+            earnedCoins = 0;
+            coinNote = "今日此關金幣已領過，換別的單元可以再拚一次全對 200 🪙 喔！";
+        }
+    } else {
+        if (isPerfect) {
+            if (!claim.retryClaimed && claim.firstScore < 100) {
+                claim.retryClaimed = true;
+                earnedCoins = 10;
+                coinNote = "🪙 錯題全部訂正完成！獲得 +10 訂正獎勵金幣！";
+            } else {
+                earnedCoins = 0;
+                coinNote = "錯題都訂正對了！今日此關的訂正金幣已領過囉！";
+            }
+        } else {
+            earnedCoins = 0;
+            coinNote = "還有題目沒訂正對，全部訂正對就能領 +10 🪙 喔！";
+        }
+    }
+
+    return { score, isPerfect, earnedCoins, coinNote };
+};
 
 function renderVerticalInputHtml(q, qIdx) {
     const v = q.vertical;
@@ -941,64 +1019,42 @@ function gradeCurrentQuiz() {
     const isPerfect = correctCount === total && total > 0;
     const isPass = ratio >= 0.8;
 
-    // Award stars & daily anti-farming coins
+    // Award stars & first-try / correction coins
     const st = getActiveProfileState();
-    const today = getTodayStr();
-    const claimKey = `${today}::${currentUnitId}::${currentStage}`;
-    if (!st.dailyCoinClaims[claimKey]) {
-        st.dailyCoinClaims[claimKey] = { pass: false, perfect: false, retry: false };
-    }
-    const claim = st.dailyCoinClaims[claimKey];
+    const claim = getTodayClaimForCurrent();
+    const reward = window.calculateMathCoinReward(claim, { isRetryRound, correctCount, total });
 
-    let earnedCoins = 0;
-    let coinNote = "";
-
-    if (!isRetryRound) {
-        if (isPass) {
-            updateStreakForToday(st);
-            if (!st.progress[currentUnitId]) st.progress[currentUnitId] = { basic: 0, advanced: 0 };
-            const prevStar = st.progress[currentUnitId][currentStage] || 0;
-            const newStar = isPerfect ? 2 : 1;
-            if (newStar > prevStar) st.progress[currentUnitId][currentStage] = newStar;
-
-            if (!claim.pass) {
-                claim.pass = true;
-                earnedCoins += 25;
-            }
-            if (isPerfect && !claim.perfect) {
-                claim.perfect = true;
-                earnedCoins += 15;
-            }
-            if (earnedCoins > 0) {
-                st.coins = (st.coins || 0) + earnedCoins;
-                coinNote = `🪙 獲得 +${earnedCoins} 金幣！`;
-            } else {
-                coinNote = "今日此關金幣已領過，換別的單元可以再賺金幣喔！";
-            }
-        }
-    } else if (isPerfect) {
+    if (!isRetryRound && isPass) {
         updateStreakForToday(st);
-        if (!claim.retry) {
-            claim.retry = true;
-            earnedCoins = 10;
-            st.coins = (st.coins || 0) + earnedCoins;
-            coinNote = `🪙 錯題全部訂正完成！獲得 +${earnedCoins} 金幣！`;
-        }
+        if (!st.progress[currentUnitId]) st.progress[currentUnitId] = { basic: 0, advanced: 0 };
+        const prevStar = st.progress[currentUnitId][currentStage] || 0;
+        const newStar = isPerfect ? 2 : 1;
+        if (newStar > prevStar) st.progress[currentUnitId][currentStage] = newStar;
+    } else if (isRetryRound && isPerfect) {
+        updateStreakForToday(st);
     }
+
+    if (reward.earnedCoins > 0) {
+        st.coins = (st.coins || 0) + reward.earnedCoins;
+    }
+    const coinNote = reward.coinNote;
 
     saveAppStorage();
     renderProfileHeaderUI();
     renderRewardsUI();
     renderUnitHeader();
+    updateSubmitReminder();
 
     // Update score banner
     const banner = document.getElementById("quiz-score-banner");
     banner.classList.remove("hidden");
-    document.getElementById("quiz-score-text").textContent = `答對 ${correctCount} / ${total} 題！`;
+    document.getElementById("quiz-score-text").textContent = `答對 ${correctCount} / ${total} 題（${reward.score} 分）！`;
     document.getElementById("quiz-score-sub").textContent = isPerfect
-        ? "太棒了！全部答對，獲得閃亮滿分金星 🌟！"
+        ? (reward.earnedCoins === 200
+            ? "太厲害了！一次就全部算對，拿到雙倍金幣＋閃亮滿分金星 🌟！"
+            : "全部答對了！繼續保持細心檢查的好習慣 🌟！")
         : isPass
-            ? "很不錯喔！達標收集到星星 ⭐，把錯題再訂正一次就完美了！"
+            ? "很不錯喔！達標收集到星星 ⭐，下次送出前再檢查一下就能拿一次全對 200 🪙！"
             : "再接再厲！點「只重練錯題」把這幾題算熟吧！";
 
     const coinBadge = document.getElementById("quiz-coin-reward");
