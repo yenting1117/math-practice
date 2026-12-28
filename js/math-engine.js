@@ -635,7 +635,7 @@
                     id: "g3-u5",
                     code: "3-5",
                     title: "同分母分數加減",
-                    desc: "分母不變、分子相加減（答案記得約分到最簡喔！）。",
+                    desc: "分母不變、分子相加減（同分母，不用約分）。",
                     basicDesc: "同分母真分數加減（結果 ≤ 1）",
                     advDesc: "同分母分數挖空填空（1 − □ = 3/8）",
                     generate(stage) {
@@ -650,26 +650,31 @@
                         const r = reduceFrac(ansNum, den);
                         const op = isAdd ? "+" : "−";
                         const leftHtml = a === den ? `1` : fracHtml(a, den);
+                        const rawAnsDisp = ansNum === den ? `1（或 ${den}/${den}）` : `${ansNum}/${den}`;
                         if (stage === "basic") {
                             return {
                                 key: `g3u5b:${op}:${a}:${b}:${den}`,
                                 promptHtml: `${leftHtml} ${op} ${fracHtml(b, den)} =`,
-                                promptNote: "請約分到最簡分數（若答案是 1 直接填整數格）",
+                                promptNote: "分母跟題目一樣即可（不用約分；答案是 1 可直接填整數格）",
                                 inputType: "fraction",
+                                requireReduced: false,
+                                expectedDen: den,
                                 num: r.num, den: r.den,
-                                answerDisplay: fracText(r.num, r.den),
-                                explain: `分子計算：${a} ${op} ${b} = ${ansNum}，化簡為 ${fracText(r.num, r.den)}`
+                                answerDisplay: rawAnsDisp,
+                                explain: `分子計算：${a} ${op} ${b} = ${ansNum}，答案為 ${rawAnsDisp}`
                             };
                         }
                         const target = reduceFrac(b, den);
                         return {
                             key: `g3u5a:${op}:${a}:${b}:${den}`,
                             promptHtml: `${leftHtml} ${op} ${blankBoxHtml()} = ${ansNum === den ? "1" : fracHtml(ansNum, den)}`,
-                            promptNote: "算出 □ 裡的分數（要約分到最簡）",
+                            promptNote: "算出 □ 裡的分數，分母跟題目一樣即可（不用約分）",
                             inputType: "fraction",
+                            requireReduced: false,
+                            expectedDen: den,
                             num: target.num, den: target.den,
-                            answerDisplay: fracText(target.num, target.den),
-                            explain: `□ = ${fracText(target.num, target.den)}`
+                            answerDisplay: `${b}/${den}`,
+                            explain: `□ = ${b}/${den}`
                         };
                     }
                 },
@@ -891,7 +896,7 @@
                     id: "g4-u4",
                     code: "4-4",
                     title: "同分母帶分數加減",
-                    desc: "練習帶分數進位加、向整數借 1 的退位減（答案須約分到最簡）。",
+                    desc: "練習帶分數進位加、向整數借 1 的退位減（同分母，不用約分）。",
                     basicDesc: "同分母帶分數進位加與借位減",
                     advDesc: "帶分數加減挖空逆推",
                     generate(stage) {
@@ -909,28 +914,38 @@
                         }
                         const op = isAdd ? "+" : "−";
                         const r = reduceFrac(ansNum, den);
+                        const rawWhole = Math.floor(ansNum / den);
+                        const rawRem = ansNum % den;
+                        const rawDisplay = rawRem === 0
+                            ? `${rawWhole}`
+                            : `${rawWhole} 又 ${rawRem}/${den}（或 ${ansNum}/${den}）`;
                         if (stage === "basic") {
                             return {
                                 key: `g4u4b:${op}:${w1}:${n1}:${w2}:${n2}:${den}`,
                                 promptHtml: `${fracHtml(n1, den, w1)} ${op} ${fracHtml(n2, den, w2)} =`,
-                                promptNote: "答案可寫帶分數或假分數，但分數部分必須約分到最簡！",
+                                promptNote: "答案可寫帶分數或假分數，分母跟題目一樣即可（不用約分）",
                                 inputType: "fraction",
+                                requireReduced: false,
+                                expectedDen: den,
                                 num: r.num, den: r.den,
-                                answerDisplay: fracText(r.num, r.den),
-                                explain: `通計分子後化簡為 ${fracText(r.num, r.den)}`
+                                answerDisplay: rawDisplay,
+                                explain: `同分母加減計算結果為 ${rawDisplay}`
                             };
                         }
-                        const r2 = reduceFrac(w2 * den + n2, den);
-                        const ansWhole = Math.floor(r.num / r.den), ansRem = r.num % r.den;
-                        const rhsHtml = ansRem === 0 ? `${ansWhole}` : fracHtml(ansRem, r.den, ansWhole);
+                        const raw2Num = w2 * den + n2;
+                        const r2 = reduceFrac(raw2Num, den);
+                        const raw2Display = `${w2} 又 ${n2}/${den}（或 ${raw2Num}/${den}）`;
+                        const rhsHtml = rawRem === 0 ? `${rawWhole}` : fracHtml(rawRem, den, rawWhole);
                         return {
                             key: `g4u4a:${op}:${w1}:${n1}:${w2}:${n2}:${den}`,
                             promptHtml: `${fracHtml(n1, den, w1)} ${op} ${blankBoxHtml()} = ${rhsHtml}`,
-                            promptNote: "算出 □ 裡的帶分數／分數（要約分到最簡）",
+                            promptNote: "算出 □ 裡的帶分數／分數，分母跟題目一樣即可（不用約分）",
                             inputType: "fraction",
+                            requireReduced: false,
+                            expectedDen: den,
                             num: r2.num, den: r2.den,
-                            answerDisplay: fracText(r2.num, r2.den),
-                            explain: `□ = ${fracText(r2.num, r2.den)}`
+                            answerDisplay: raw2Display,
+                            explain: `□ = ${raw2Display}`
                         };
                     }
                 },
@@ -938,7 +953,7 @@
                     id: "g4-u5",
                     code: "4-5",
                     title: "分數的整數倍",
-                    desc: "分數 × 整數（含帶分數 × 整數），養成約分習慣。",
+                    desc: "分數 × 整數（含帶分數 × 整數，分母不變、不用約分）。",
                     basicDesc: "真分數與帶分數 × 整數",
                     advDesc: "分數整數倍挖空逆推",
                     generate(stage) {
@@ -946,20 +961,27 @@
                         const w = Math.random() < 0.45 ? randInt(1, 3) : 0;
                         const n = randInt(1, den - 1);
                         const k = randInt(2, 8);
-                        const ans = reduceFrac((w * den + n) * k, den);
+                        const rawNum = (w * den + n) * k;
+                        const ans = reduceFrac(rawNum, den);
+                        const rawWhole = Math.floor(rawNum / den);
+                        const rawRem = rawNum % den;
+                        const rawDisplay = rawRem === 0
+                            ? `${rawWhole}（或 ${rawNum}/${den}）`
+                            : (rawWhole > 0 ? `${rawWhole} 又 ${rawRem}/${den}（或 ${rawNum}/${den}）` : `${rawNum}/${den}`);
                         if (stage === "basic") {
                             return {
                                 key: `g4u5b:${w}:${n}:${den}:${k}`,
                                 promptHtml: `${fracHtml(n, den, w)} × ${k} =`,
-                                promptNote: "請約分到最簡分數",
+                                promptNote: "答案可寫帶分數或假分數，分母跟題目一樣即可（不用約分）",
                                 inputType: "fraction",
+                                requireReduced: false,
+                                expectedDen: den,
                                 num: ans.num, den: ans.den,
-                                answerDisplay: fracText(ans.num, ans.den),
-                                explain: `分子乘以 ${k} 後約分為 ${fracText(ans.num, ans.den)}`
+                                answerDisplay: rawDisplay,
+                                explain: `分子乘以 ${k} 得到 ${rawDisplay}`
                             };
                         }
-                        const aw = Math.floor(ans.num / ans.den), ar = ans.num % ans.den;
-                        const rhs = ar === 0 ? `${aw}` : fracHtml(ar, ans.den, aw);
+                        const rhs = rawRem === 0 ? `${rawWhole}` : fracHtml(rawRem, den, rawWhole);
                         return {
                             key: `g4u5a:${w}:${n}:${den}:${k}`,
                             promptHtml: `${fracHtml(n, den, w)} × ${blankBoxHtml()} = ${rhs}`,
@@ -967,7 +989,7 @@
                             inputType: "number",
                             answer: k,
                             answerDisplay: `${k}`,
-                            explain: `因為乘以 ${k} 會得到 ${fracText(ans.num, ans.den)}`
+                            explain: `因為乘以 ${k} 會得到 ${rawDisplay}`
                         };
                     }
                 },
@@ -1661,12 +1683,22 @@
                 return { correct: false, status: "wrong" };
             }
 
-            // Mathematically equal! Now enforce Taiwan curriculum strictest simplest-form rule:
-            if (q.den === 1 && dv > 1) {
-                return { correct: false, status: "unreduced", message: `數值對了，但這題可以約分成整數 ${q.num} 喔！` };
-            }
+            // Mathematically equal!
             if (wv > 0 && nv >= dv) {
                 return { correct: false, status: "unreduced", message: "數值對了，但帶分數的分子比分母大，請再化簡喔！" };
+            }
+
+            // Units that do not require reduction yet (e.g. G4 4-4 same-denominator mixed fractions)
+            if (q.requireReduced === false) {
+                if (!q.expectedDen || dv === q.expectedDen || (nv > 0 && gcd(nv, dv) === 1)) {
+                    return { correct: true, status: "correct" };
+                }
+                return { correct: false, status: "unreduced", message: `數值對了，分母請跟題目一樣填 ${q.expectedDen} 喔！` };
+            }
+
+            // Enforce Taiwan curriculum strictest simplest-form rule for upper grades:
+            if (q.den === 1 && dv > 1) {
+                return { correct: false, status: "unreduced", message: `數值對了，但這題可以約分成整數 ${q.num} 喔！` };
             }
             if (nv > 0 && gcd(nv, dv) > 1) {
                 return { correct: false, status: "unreduced", message: "數值對了，但還沒約分到最簡分數喔！" };
