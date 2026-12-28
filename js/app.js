@@ -11,7 +11,8 @@ const PROFILES = [
         id: "victoria",
         name: "Victoria",
         defaultGradeId: "g4",
-        gradeLabel: "預設四年級",
+        allowedGradeIds: ["g4", "g5", "g6"],
+        gradeLabel: "四～六年級",
         badgeClass: "from-teal-500 to-cyan-600",
         pillBg: "bg-teal-50 border-teal-200 text-teal-900"
     },
@@ -19,6 +20,7 @@ const PROFILES = [
         id: "amelia",
         name: "Amelia",
         defaultGradeId: "g1",
+        allowedGradeIds: null,
         gradeLabel: "預設一年級",
         badgeClass: "from-emerald-400 to-teal-500",
         pillBg: "bg-emerald-50 border-emerald-200 text-emerald-900"
@@ -110,6 +112,18 @@ function escapeHtml(str) {
 
 function getActiveProfileMeta() {
     return PROFILES.find(p => p.id === activeProfileId) || PROFILES[0];
+}
+
+function getAllowedGradesForActiveProfile() {
+    const meta = getActiveProfileMeta();
+    if (!Array.isArray(meta.allowedGradeIds) || meta.allowedGradeIds.length === 0) {
+        return window.MATH_GRADES;
+    }
+    return window.MATH_GRADES.filter(g => meta.allowedGradeIds.includes(g.id));
+}
+
+function isGradeAllowedForActiveProfile(gradeId) {
+    return getAllowedGradesForActiveProfile().some(g => g.id === gradeId);
 }
 
 function getActiveProfileState() {
@@ -349,13 +363,14 @@ function chooseProfile(profileId) {
 
     document.getElementById("profile-chooser-overlay").classList.add("hidden");
 
-    // Pick last visited unit or default grade's first unit
+    // Pick last visited unit (if allowed for this profile) or default grade's first unit
+    const allowedGrades = getAllowedGradesForActiveProfile();
     const savedFound = userState.lastUnitId ? window.findMathUnit(userState.lastUnitId) : null;
-    if (savedFound) {
+    if (savedFound && isGradeAllowedForActiveProfile(savedFound.grade.id)) {
         currentGradeId = savedFound.grade.id;
         currentUnitId = savedFound.unit.id;
     } else {
-        const g = window.MATH_GRADES.find(x => x.id === meta.defaultGradeId) || window.MATH_GRADES[0];
+        const g = allowedGrades.find(x => x.id === meta.defaultGradeId) || allowedGrades[0];
         currentGradeId = g.id;
         currentUnitId = g.units[0].id;
     }
@@ -417,9 +432,14 @@ function selectDrawerGrade(gradeId) {
 
 function renderDrawer() {
     const st = getActiveProfileState();
+    const allowedGrades = getAllowedGradesForActiveProfile();
+    if (!allowedGrades.some(g => g.id === drawerSelectedGradeId)) {
+        drawerSelectedGradeId = allowedGrades[0]?.id || currentGradeId;
+    }
+
     const pinnedBox = document.getElementById("drawer-pinned-box");
     const pinnedFound = st.pinnedUnitId ? window.findMathUnit(st.pinnedUnitId) : null;
-    if (pinnedFound) {
+    if (pinnedFound && isGradeAllowedForActiveProfile(pinnedFound.grade.id)) {
         pinnedBox.classList.remove("hidden");
         pinnedBox.innerHTML = `
             <button type="button" onclick="selectUnit('${pinnedFound.unit.id}', 'basic'); closeDrawer();"
@@ -435,9 +455,9 @@ function renderDrawer() {
         pinnedBox.classList.add("hidden");
     }
 
-    // Grade tabs (G1 - G6)
+    // Grade tabs (filtered by active profile's allowed grades)
     const tabsEl = document.getElementById("drawer-grades-list");
-    tabsEl.innerHTML = window.MATH_GRADES.map(g => {
+    tabsEl.innerHTML = allowedGrades.map(g => {
         const selected = g.id === drawerSelectedGradeId;
         return `
             <button type="button" onclick="selectDrawerGrade('${g.id}')"
@@ -451,7 +471,7 @@ function renderDrawer() {
         `;
     }).join("");
 
-    const activeGrade = window.MATH_GRADES.find(g => g.id === drawerSelectedGradeId) || window.MATH_GRADES[0];
+    const activeGrade = allowedGrades.find(g => g.id === drawerSelectedGradeId) || allowedGrades[0];
     let earnedStars = 0;
     const maxStars = activeGrade.units.length * 2;
     activeGrade.units.forEach(u => {
@@ -497,7 +517,7 @@ function renderDrawer() {
 // ==================== UNIT NAVIGATION & STAGE SWITCH ====================
 function selectUnit(unitId, stage = "basic") {
     const found = window.findMathUnit(unitId);
-    if (!found) return;
+    if (!found || !isGradeAllowedForActiveProfile(found.grade.id)) return;
     currentGradeId = found.grade.id;
     currentUnitId = found.unit.id;
     currentStage = stage;
@@ -519,7 +539,7 @@ function switchStage(stage) {
 }
 
 function navigateAdjacentUnit(delta) {
-    const allUnits = window.MATH_GRADES.flatMap(g => g.units);
+    const allUnits = getAllowedGradesForActiveProfile().flatMap(g => g.units);
     const idx = allUnits.findIndex(u => u.id === currentUnitId);
     if (idx === -1) return;
     const next = allUnits[idx + delta];
@@ -559,8 +579,8 @@ function renderUnitHeader() {
     document.getElementById("current-unit-title").textContent = unit.title;
     document.getElementById("current-unit-desc").textContent = unit.desc;
 
-    // Prev / Next availability
-    const allUnits = window.MATH_GRADES.flatMap(g => g.units);
+    // Prev / Next availability (scoped to allowed grades for this profile)
+    const allUnits = getAllowedGradesForActiveProfile().flatMap(g => g.units);
     const idx = allUnits.findIndex(u => u.id === currentUnitId);
     document.getElementById("btn-prev-unit").disabled = idx <= 0;
     document.getElementById("btn-next-unit").disabled = idx >= allUnits.length - 1;
@@ -576,7 +596,7 @@ function renderUnitHeader() {
     // Pinned quick-return bar
     const returnBar = document.getElementById("pinned-return-bar");
     const pinnedFound = st.pinnedUnitId ? window.findMathUnit(st.pinnedUnitId) : null;
-    if (pinnedFound && pinnedFound.unit.id !== currentUnitId) {
+    if (pinnedFound && pinnedFound.unit.id !== currentUnitId && isGradeAllowedForActiveProfile(pinnedFound.grade.id)) {
         returnBar.classList.remove("hidden");
         document.getElementById("pinned-return-text").textContent =
             `本週進度：${pinnedFound.grade.shortName} ${pinnedFound.unit.code} ${pinnedFound.unit.title}`;
