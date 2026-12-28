@@ -62,7 +62,7 @@ function createEmptyProfileState(defaultGradeId = "g4") {
         streak: 0,
         lastPracticeDate: null,
         coins: 30,
-        claimedChristmas2026: false,
+        claimedNewYearWish2026: false,
         scratchTickets: 1,         // 1 free welcome trial scratch card per kid!
         scratchPerfectProgress: 0, // 0..4 (every 5 first-try 100% earns +1 scratch card)
         scratchWelcomeGranted: true,
