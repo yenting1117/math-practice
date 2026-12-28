@@ -753,24 +753,100 @@
             color: "sky",
             units: [
                 {
-                    id: "g4-u1",
+                    id: "g4-u0",
                     code: "4-1",
-                    title: "二、三位數 × 二位數",
-                    desc: "小四直式乘法重頭戲，練習十位補零與進位對齊。",
-                    basicDesc: "二、三位數 × 二位數直式乘法",
-                    advDesc: "進階三位數 × 二位數（含中間有 0 與挖空）",
+                    title: "一億以內的大數加減（四上）",
+                    desc: "熟悉萬位、千萬位對齊與進退位，計算一億以內的大數加減。",
+                    basicDesc: "一億以內大數加減（五～八位數）",
+                    advDesc: "跨多零大數借位減法與挖空逆推",
                     generate(stage) {
+                        const isAdd = Math.random() < 0.5;
                         if (stage === "basic") {
-                            const a = Math.random() < 0.45 ? randInt(24, 96) : randInt(112, 489);
-                            const b = randInt(12, 68);
-                            return { key: `g4u1b:${a}:${b}`, promptHtml: `${a} × ${b} =`, inputType: "number", answer: a * b, answerDisplay: `${a * b}` };
+                            const scale = pick([1, 10, 100, 1000, 10000]);
+                            let a, b;
+                            if (scale >= 1000) {
+                                // 幾萬～幾千萬（尾數帶 0 方便讀萬位）
+                                a = randInt(125, 4895) * scale;
+                                b = isAdd ? randInt(115, Math.min(4800, Math.floor((99999999 - a) / scale))) * scale : randInt(105, Math.max(106, Math.floor(a / scale) - 25)) * scale;
+                            } else {
+                                // 完整 5～7 位數直式對齊
+                                a = randInt(12500, 4850000);
+                                b = isAdd ? randInt(11500, Math.min(4850000, 99999999 - a)) : randInt(10500, a - 1200);
+                            }
+                            const op = isAdd ? "+" : "−";
+                            const ans = isAdd ? a + b : a - b;
+                            return {
+                                key: `g4u0b:${op}:${a}:${b}`,
+                                promptHtml: `${a.toLocaleString("en-US")} ${op} ${b.toLocaleString("en-US")} =`,
+                                promptNote: "直式對齊個位數；答案直接填數字（逗號可填可不填）",
+                                inputType: "number",
+                                answer: ans,
+                                answerDisplay: `${ans.toLocaleString("en-US")}`
+                            };
                         }
-                        if (Math.random() < 0.5) {
-                            const a = randInt(2, 9) * 100 + randInt(2, 9); // e.g. 308
-                            const b = randInt(23, 87);
-                            return { key: `g4u1a:z:${a}:${b}`, promptHtml: `${a} × ${b} =`, promptNote: "小心被乘數中間有 0 的位數對齊！", inputType: "number", answer: a * b, answerDisplay: `${a * b}` };
+                        if (Math.random() < 0.55) {
+                            // Cross-zero big subtraction within 100,000,000 (e.g. 10,000,000 - 3,468,500)
+                            const base = pick([100000, 500000, 1000000, 5000000, 10000000, 50000000, 80000000]);
+                            const b = randInt(Math.floor(base * 0.12), Math.floor(base * 0.85));
+                            const ans = base - b;
+                            return {
+                                key: `g4u0a:z:${base}:${b}`,
+                                promptHtml: `${base.toLocaleString("en-US")} − ${b.toLocaleString("en-US")} =`,
+                                promptNote: "小心連續跨零向高位借位！",
+                                inputType: "number",
+                                answer: ans,
+                                answerDisplay: `${ans.toLocaleString("en-US")}`
+                            };
                         }
-                        const a = randInt(24, 89), b = randInt(12, 48);
+                        const scale = pick([1000, 10000]);
+                        const a = randInt(120, 4500) * scale;
+                        const b = randInt(110, 4200) * scale;
+                        const sum = a + b;
+                        return {
+                            key: `g4u0a:rev:${a}:${b}`,
+                            promptHtml: `${a.toLocaleString("en-US")} + ${blankBoxHtml()} = ${sum.toLocaleString("en-US")}`,
+                            promptNote: "逆推 □ 裡的大數",
+                            inputType: "number",
+                            answer: b,
+                            answerDisplay: `${b.toLocaleString("en-US")}`,
+                            explain: `${sum.toLocaleString("en-US")} − ${a.toLocaleString("en-US")} = ${b.toLocaleString("en-US")}`
+                        };
+                    }
+                },
+                {
+                    id: "g4-u1",
+                    code: "4-2",
+                    title: "整數的乘法（四上）",
+                    desc: "完全對齊課本位數：四位數 × 一位數、二位數 × 二位數、四位數 × 二位數。",
+                    basicDesc: "四位×一位、二位×二位、四位×二位",
+                    advDesc: "含中間有 0 的四位數乘法與未知數挖空",
+                    generate(stage) {
+                        const mode = randInt(0, 2); // 0: 4x1, 1: 2x2, 2: 4x2
+                        if (stage === "basic") {
+                            let a, b, note;
+                            if (mode === 0) {
+                                a = randInt(1002, 9998); b = randInt(2, 9);
+                                note = "四位數 × 一位數";
+                            } else if (mode === 1) {
+                                a = randInt(12, 98); b = randInt(12, 98);
+                                note = "二位數 × 二位數";
+                            } else {
+                                a = randInt(1012, 9896); b = randInt(12, 89);
+                                note = "四位數 × 二位數";
+                            }
+                            const ans = a * b;
+                            return { key: `g4u1b:${mode}:${a}:${b}`, promptHtml: `${a} × ${b} =`, promptNote: note, inputType: "number", answer: ans, answerDisplay: `${ans}` };
+                        }
+                        if (mode === 0) {
+                            // 4-digit with middle zeros × 2-digit
+                            const a = randInt(1, 9) * 1000 + randInt(1, 9) * 10 + randInt(1, 9); // e.g. 3047
+                            const b = randInt(12, 89);
+                            return { key: `g4u1a:z:${a}:${b}`, promptHtml: `${a} × ${b} =`, promptNote: "小心四位數中間有 0 的位數對齊！", inputType: "number", answer: a * b, answerDisplay: `${a * b}` };
+                        } else if (mode === 1) {
+                            const a = randInt(1002, 4998), b = randInt(3, 9);
+                            return makeVerticalBlank("×", a, b, 2);
+                        }
+                        const a = randInt(12, 98), b = randInt(12, 89);
                         return {
                             key: `g4u1a:rev:${a}:${b}`,
                             promptHtml: `${blankBoxHtml()} × ${b} = ${a * b}`,
@@ -784,20 +860,42 @@
                 },
                 {
                     id: "g4-u2",
-                    code: "4-2",
-                    title: "三、四位數 ÷ 二位數（估商）",
-                    desc: "小四計算大魔王！拿起 Apple Pencil 在草稿紙練習估商與調商。",
-                    basicDesc: "三位數 ÷ 二位數（求商與餘數）",
-                    advDesc: "四位數 ÷ 二位數與被除數逆推挖空",
+                    code: "4-3",
+                    title: "整數的除法（四上）",
+                    desc: "完全對齊課本位數：四位÷一位、二位÷二位、三位÷二位、四位÷二位。",
+                    basicDesc: "四位÷一位、二／三／四位÷二位（求商與餘數）",
+                    advDesc: "商中間有 0 的四位數除法與被除數逆推",
                     generate(stage) {
-                        const d = randInt(13, 68);
+                        const mode = randInt(0, 3); // 0: 4÷1, 1: 2÷2, 2: 3÷2, 3: 4÷2
                         if (stage === "basic") {
-                            const q = randInt(5, 24), r = Math.random() < 0.4 ? 0 : randInt(1, d - 1);
-                            const dividend = d * q + r;
+                            let d, dividend, note;
+                            if (mode === 0) {
+                                d = randInt(2, 9);
+                                dividend = randInt(1000, 9999);
+                                note = "四位數 ÷ 一位數（整除時餘數可填 0 或留空）";
+                            } else if (mode === 1) {
+                                d = randInt(11, 45);
+                                const maxQ = Math.floor(99 / d);
+                                const q0 = randInt(1, Math.max(1, maxQ));
+                                const maxR = Math.min(d - 1, 99 - d * q0);
+                                const r0 = randInt(0, Math.max(0, maxR));
+                                dividend = d * q0 + r0;
+                                note = "二位數 ÷ 二位數（整除時餘數可填 0 或留空）";
+                            } else if (mode === 2) {
+                                d = randInt(12, 89);
+                                dividend = randInt(100, 999);
+                                note = "三位數 ÷ 二位數（整除時餘數可填 0 或留空）";
+                            } else {
+                                d = randInt(12, 89);
+                                dividend = randInt(1000, 9999);
+                                note = "四位數 ÷ 二位數（整除時餘數可填 0 或留空）";
+                            }
+                            const q = Math.floor(dividend / d);
+                            const r = dividend % d;
                             return {
-                                key: `g4u2b:${dividend}:${d}`,
+                                key: `g4u2b:${mode}:${dividend}:${d}`,
                                 promptHtml: `${dividend} ÷ ${d} =`,
-                                promptNote: "整除時餘數可填 0 或留空",
+                                promptNote: note,
                                 inputType: "remainder",
                                 q, r,
                                 answerDisplay: r === 0 ? `${q}（整除）` : `${q} ⋯ ${r}`,
@@ -805,22 +903,140 @@
                             };
                         }
                         if (Math.random() < 0.55) {
-                            const q = randInt(22, 65), r = randInt(1, d - 1), dividend = d * q + r;
-                            return {
-                                key: `g4u2a:big:${dividend}:${d}`,
-                                promptHtml: `${dividend} ÷ ${d} =`,
-                                promptNote: "四位數除以二位數，小心估商！",
-                                inputType: "remainder",
-                                q, r,
-                                answerDisplay: `${q} ⋯ ${r}`,
-                                explain: `${d} × ${q} + ${r} = ${dividend}`
-                            };
+                            // 4-digit ÷ 2-digit with 0 in quotient (e.g. 204 * 23 + r = 4700)
+                            const d = randInt(13, 45);
+                            const q = randInt(1, 2) * 100 + randInt(1, 9);
+                            const r = randInt(1, d - 1);
+                            const dividend = d * q + r;
+                            if (dividend <= 9999) {
+                                return {
+                                    key: `g4u2a:z:${dividend}:${d}`,
+                                    promptHtml: `${dividend} ÷ ${d} =`,
+                                    promptNote: "四位數 ÷ 二位數，小心商的中間有 0！",
+                                    inputType: "remainder",
+                                    q, r,
+                                    answerDisplay: `${q} ⋯ ${r}`,
+                                    explain: `${d} × ${q} + ${r} = ${dividend}`
+                                };
+                            }
                         }
-                        const q = randInt(12, 35), r = randInt(1, d - 1), dividend = d * q + r;
+                        const d = randInt(12, 68), q = randInt(12, 85), r = randInt(1, d - 1);
+                        const dividend = d * q + r;
                         return {
                             key: `g4u2a:rev:${dividend}:${d}`,
                             promptHtml: `${blankBoxHtml()} ÷ ${d} = ${q} ⋯ ${r}`,
-                            promptNote: "逆推被除數",
+                            promptNote: "逆推被除數（除數 × 商 + 餘數）",
+                            inputType: "number",
+                            answer: dividend,
+                            answerDisplay: `${dividend}`,
+                            explain: `${d} × ${q} + ${r} = ${dividend}`
+                        };
+                    }
+                },
+                {
+                    id: "g4-u8",
+                    code: "4-4",
+                    title: "多位數乘除與末位是 0（四下）",
+                    desc: "三四位×三位、末幾位是 0 的乘法、三四位÷三位、末幾位是 0 的除法。",
+                    basicDesc: "三四位×三位、末位是0乘法、三四位÷三位、末位是0除法",
+                    advDesc: "末位是 0 的除法餘數陷阱與未知數挖空",
+                    generate(stage) {
+                        const mode = randInt(0, 3); // 0: 3/4x3, 1: trailing-0 mul, 2: 3/4÷3, 3: trailing-0 div
+                        if (stage === "basic") {
+                            if (mode === 0) {
+                                const isFour = Math.random() < 0.5;
+                                const a = isFour ? randInt(1012, 4986) : randInt(105, 989);
+                                const b = randInt(105, 896);
+                                return {
+                                    key: `g4u8b:m3:${a}:${b}`,
+                                    promptHtml: `${a} × ${b} =`,
+                                    promptNote: isFour ? "四位數 × 三位數" : "三位數 × 三位數",
+                                    inputType: "number",
+                                    answer: a * b,
+                                    answerDisplay: `${a * b}`
+                                };
+                            } else if (mode === 1) {
+                                const a = randInt(12, 95) * pick([10, 100, 1000]);
+                                const b = randInt(2, 89) * pick([10, 100]);
+                                const ans = a * b;
+                                return {
+                                    key: `g4u8b:mz:${a}:${b}`,
+                                    promptHtml: `${a} × ${b} =`,
+                                    promptNote: "末幾位是 0 的乘法（先把前面數字相乘，再補上全部的 0）",
+                                    inputType: "number",
+                                    answer: ans,
+                                    answerDisplay: `${ans}`
+                                };
+                            } else if (mode === 2) {
+                                const d = randInt(105, 695);
+                                const isFour = Math.random() < 0.6;
+                                const dividend = isFour ? randInt(1000, 9999) : randInt(Math.max(d + 10, 200), 999);
+                                const q = Math.floor(dividend / d), r = dividend % d;
+                                return {
+                                    key: `g4u8b:d3:${dividend}:${d}`,
+                                    promptHtml: `${dividend} ÷ ${d} =`,
+                                    promptNote: `${isFour ? "四位數" : "三位數"} ÷ 三位數（整除時餘數可填 0 或留空）`,
+                                    inputType: "remainder",
+                                    q, r,
+                                    answerDisplay: r === 0 ? `${q}（整除）` : `${q} ⋯ ${r}`,
+                                    explain: `${d} × ${q} + ${r} = ${dividend}`
+                                };
+                            } else {
+                                const baseD = randInt(3, 45);
+                                const zeros = pick([10, 100, 1000]);
+                                const d = baseD * zeros;
+                                const q = randInt(2, 48);
+                                const rawR = Math.random() < 0.45 ? 0 : randInt(1, baseD - 1);
+                                const r = rawR * zeros;
+                                const dividend = d * q + r;
+                                return {
+                                    key: `g4u8b:dz:${dividend}:${d}`,
+                                    promptHtml: `${dividend} ÷ ${d} =`,
+                                    promptNote: "末幾位是 0 的除法（劃掉相同的 0 再除，有餘數要記得把 0 補回來！）",
+                                    inputType: "remainder",
+                                    q, r,
+                                    answerDisplay: r === 0 ? `${q}（整除）` : `${q} ⋯ ${r}`,
+                                    explain: r === 0 ? `${dividend} ÷ ${d} = ${q}` : `同劃掉 0 後餘 ${rawR}，補回 0 得餘數 ${r}`
+                                };
+                            }
+                        }
+                        // Advanced: trailing-zero remainder focus + fill-in-the-blank
+                        if (mode <= 1) {
+                            const baseD = randInt(4, 38);
+                            const zeros = pick([100, 1000]);
+                            const d = baseD * zeros;
+                            const q = randInt(5, 42);
+                            const rawR = randInt(1, baseD - 1);
+                            const r = rawR * zeros;
+                            const dividend = d * q + r;
+                            return {
+                                key: `g4u8a:dz:${dividend}:${d}`,
+                                promptHtml: `${dividend} ÷ ${d} =`,
+                                promptNote: "段考必考陷阱！末位劃掉幾個 0，餘數就要補回幾個 0！",
+                                inputType: "remainder",
+                                q, r,
+                                answerDisplay: `${q} ⋯ ${r}`,
+                                explain: `劃掉 0 後餘 ${rawR}，補回 0 後真正的餘數是 ${r}`
+                            };
+                        } else if (mode === 2) {
+                            const a = randInt(12, 85) * pick([10, 100]);
+                            const b = randInt(2, 45) * pick([10, 100]);
+                            return {
+                                key: `g4u8a:mrev:${a}:${b}`,
+                                promptHtml: `${a} × ${blankBoxHtml()} = ${a * b}`,
+                                promptNote: "小心數清楚後面有幾個 0，算出 □",
+                                inputType: "number",
+                                answer: b,
+                                answerDisplay: `${b}`,
+                                explain: `${a * b} ÷ ${a} = ${b}`
+                            };
+                        }
+                        const d = randInt(11, 45) * 100, q = randInt(4, 32), r = randInt(1, 9) * 100;
+                        const dividend = d * q + r;
+                        return {
+                            key: `g4u8a:drev:${dividend}:${d}`,
+                            promptHtml: `${blankBoxHtml()} ÷ ${d} = ${q} ⋯ ${r}`,
+                            promptNote: "逆推被除數 □",
                             inputType: "number",
                             answer: dividend,
                             answerDisplay: `${dividend}`,
@@ -830,7 +1046,7 @@
                 },
                 {
                     id: "g4-u3",
-                    code: "4-3",
+                    code: "4-5",
                     title: "整數四則混合運算",
                     desc: "掌握「有括號先算、先乘除後加減、由左而右」鐵則。",
                     basicDesc: "兩步驟與三步驟標準四則運算",
@@ -894,7 +1110,7 @@
                 },
                 {
                     id: "g4-u4",
-                    code: "4-4",
+                    code: "4-6",
                     title: "同分母帶分數加減",
                     desc: "練習帶分數進位加、向整數借 1 的退位減（同分母，不用約分）。",
                     basicDesc: "同分母帶分數進位加與借位減",
@@ -951,7 +1167,7 @@
                 },
                 {
                     id: "g4-u5",
-                    code: "4-5",
+                    code: "4-7",
                     title: "分數的整數倍",
                     desc: "分數 × 整數（含帶分數 × 整數，分母不變、不用約分）。",
                     basicDesc: "真分數與帶分數 × 整數",
@@ -995,7 +1211,7 @@
                 },
                 {
                     id: "g4-u6",
-                    code: "4-6",
+                    code: "4-8",
                     title: "二位小數加減與小數 × 整數",
                     desc: "對齊小數點加減（含補 0 借位）與小數乘以整數。",
                     basicDesc: "二位小數加減、一位／二位小數 × 整數",
@@ -1028,7 +1244,7 @@
                 },
                 {
                     id: "g4-u7",
-                    code: "4-7",
+                    code: "4-9",
                     title: "單位換算（公里・公升・時間加減）",
                     desc: "1 公里 = 1000 公尺、1 公升 = 1000 毫升、時間複名數加減。",
                     basicDesc: "公里↔公尺、公升↔毫升、時間複名數加減",
@@ -1629,7 +1845,7 @@
             .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
             .replace(/[．。]/g, ".")
             .replace(/[－—–]/g, "-")
-            .replace(/\s+/g, "");
+            .replace(/[,，\s]+/g, "");
     }
 
     function gradeQuestion(q, input) {
