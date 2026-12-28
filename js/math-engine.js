@@ -777,25 +777,25 @@
                             const ans = isAdd ? a + b : a - b;
                             return {
                                 key: `g4u0b:${op}:${a}:${b}`,
-                                promptHtml: `${a.toLocaleString("en-US")} ${op} ${b.toLocaleString("en-US")} =`,
-                                promptNote: "直式對齊個位數；答案直接填數字（逗號可填可不填）",
+                                promptHtml: `${a} ${op} ${b} =`,
+                                promptNote: "直式對齊個位數再計算",
                                 inputType: "number",
                                 answer: ans,
-                                answerDisplay: `${ans.toLocaleString("en-US")}`
+                                answerDisplay: `${ans}`
                             };
                         }
                         if (Math.random() < 0.55) {
-                            // Cross-zero big subtraction within 100,000,000 (e.g. 10,000,000 - 3,468,500)
+                            // Cross-zero big subtraction within 100,000,000 (e.g. 10000000 - 3468500)
                             const base = pick([100000, 500000, 1000000, 5000000, 10000000, 50000000, 80000000]);
                             const b = randInt(Math.floor(base * 0.12), Math.floor(base * 0.85));
                             const ans = base - b;
                             return {
                                 key: `g4u0a:z:${base}:${b}`,
-                                promptHtml: `${base.toLocaleString("en-US")} − ${b.toLocaleString("en-US")} =`,
+                                promptHtml: `${base} − ${b} =`,
                                 promptNote: "小心連續跨零向高位借位！",
                                 inputType: "number",
                                 answer: ans,
-                                answerDisplay: `${ans.toLocaleString("en-US")}`
+                                answerDisplay: `${ans}`
                             };
                         }
                         const scale = pick([1000, 10000]);
@@ -804,12 +804,12 @@
                         const sum = a + b;
                         return {
                             key: `g4u0a:rev:${a}:${b}`,
-                            promptHtml: `${a.toLocaleString("en-US")} + ${blankBoxHtml()} = ${sum.toLocaleString("en-US")}`,
+                            promptHtml: `${a} + ${blankBoxHtml()} = ${sum}`,
                             promptNote: "逆推 □ 裡的大數",
                             inputType: "number",
                             answer: b,
-                            answerDisplay: `${b.toLocaleString("en-US")}`,
-                            explain: `${sum.toLocaleString("en-US")} − ${a.toLocaleString("en-US")} = ${b.toLocaleString("en-US")}`
+                            answerDisplay: `${b}`,
+                            explain: `${sum} − ${a} = ${b}`
                         };
                     }
                 },
