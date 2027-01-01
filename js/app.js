@@ -47,6 +47,7 @@ let drawerSelectedGradeId = "g4";
 let activeQuestions = [];
 let isRetryRound = false;
 let isGraded = false;
+let currentRoundClaim = { firstSubmitted: false, firstScore: 0, retryClaimed: false };
 
 let globalPencilOnly = false;
 let dockPadOpen = false;
@@ -637,6 +638,8 @@ function startNewQuizRound(retryOnly = false, missedList = null) {
         activeQuestions = missedList;
     } else {
         activeQuestions = window.generateMathQuiz(currentUnitId, currentStage, 10);
+        // Every fresh 10-question set starts a clean per-round reward claim!
+        currentRoundClaim = { firstSubmitted: false, firstScore: 0, retryClaimed: false };
     }
 
     document.getElementById("quiz-score-banner").classList.add("hidden");
@@ -645,32 +648,17 @@ function startNewQuizRound(retryOnly = false, missedList = null) {
     updateSubmitReminder();
 }
 
-function getTodayClaimForCurrent() {
-    const st = getActiveProfileState();
-    const today = getTodayStr();
-    const claimKey = `${today}::${currentUnitId}::${currentStage}`;
-    const rawClaim = st.dailyCoinClaims[claimKey] || {};
-    const claim = {
-        firstSubmitted: Boolean(rawClaim.firstSubmitted || rawClaim.pass || rawClaim.perfect),
-        firstScore: typeof rawClaim.firstScore === "number" ? rawClaim.firstScore : (rawClaim.perfect ? 100 : (rawClaim.pass ? 80 : 0)),
-        retryClaimed: Boolean(rawClaim.retryClaimed || rawClaim.retry)
-    };
-    st.dailyCoinClaims[claimKey] = claim;
-    return claim;
-}
-
 function updateSubmitReminder() {
     const el = document.getElementById("submit-check-reminder");
     if (!el) return;
-    const claim = getTodayClaimForCurrent();
     if (isRetryRound) {
         el.textContent = "把錯題全部訂正對，即可獲得 +10 🪙 訂正獎勵！";
         el.className = "text-xs sm:text-sm font-bold text-slate-600 text-center";
-    } else if (!claim.firstSubmitted) {
-        el.textContent = "一次全對直接領 200 🪙（含 +100 全對大獎勵），送出前再檢查一下喔！";
+    } else if (!currentRoundClaim.firstSubmitted) {
+        el.textContent = "一次全對直接領 200 🪙（含 +100 全對大獎勵）＋刮刮卡集點 +1，送出前再檢查一下喔！";
         el.className = "text-xs sm:text-sm font-extrabold text-brand-700 text-center";
     } else {
-        el.textContent = "今天此關首戰已結算，可繼續練手感，或換別的單元拚一次全對 200 🪙！";
+        el.textContent = "這組題目已批改完成，可點「只重練錯題」訂正或「換一組新題目」再挑戰 200 🪙！";
         el.className = "text-xs sm:text-sm font-bold text-slate-500 text-center";
     }
 }
@@ -690,18 +678,14 @@ window.calculateMathCoinReward = function(claim, { isRetryRound: retryMode, corr
                 coinNote = "🪙 一次全對大獎勵！獲得 100 + 100 = +200 金幣！";
             } else if (score >= 60) {
                 earnedCoins = score;
-                coinNote = `🪙 首戰 ${score} 分獲得 +${score} 金幣！（訂正到全對可再領 +10 🪙）`;
+                coinNote = `🪙 本回合 ${score} 分獲得 +${score} 金幣！（訂正到全對可再領 +10 🪙）`;
             } else {
                 earnedCoins = 0;
-                coinNote = "未達 60 分門檻不發首戰金幣；把錯題訂正到全對可領 +10 🪙 鼓勵喔！";
+                coinNote = "未達 60 分門檻不發金幣；把錯題訂正到全對可領 +10 🪙 鼓勵喔！";
             }
-        } else if (isPerfect && claim.firstScore < 100 && !claim.retryClaimed) {
-            claim.retryClaimed = true;
-            earnedCoins = 10;
-            coinNote = "🪙 今日首戰已結算，重練全對獲得 +10 訂正金幣！（明天首戰可再拚一次全對 200 🪙）";
         } else {
             earnedCoins = 0;
-            coinNote = "今日此關金幣已領過，換別的單元可以再拚一次全對 200 🪙 喔！";
+            coinNote = "這組題目已經批改過囉！請點「只重練錯題」或「換一組新題目」再挑戰！";
         }
     } else {
         if (isPerfect) {
@@ -711,7 +695,7 @@ window.calculateMathCoinReward = function(claim, { isRetryRound: retryMode, corr
                 coinNote = "🪙 錯題全部訂正完成！獲得 +10 訂正獎勵金幣！";
             } else {
                 earnedCoins = 0;
-                coinNote = "錯題都訂正對了！今日此關的訂正金幣已領過囉！";
+                coinNote = "錯題都訂正對了！本回合的訂正金幣已領過囉！";
             }
         } else {
             earnedCoins = 0;
@@ -1060,10 +1044,9 @@ function gradeCurrentQuiz() {
     const isPerfect = correctCount === total && total > 0;
     const isPass = ratio >= 0.8;
 
-    // Award stars & first-try / correction coins
+    // Award stars & per-round coins / scratch card points
     const st = getActiveProfileState();
-    const claim = getTodayClaimForCurrent();
-    const reward = window.calculateMathCoinReward(claim, { isRetryRound, correctCount, total });
+    const reward = window.calculateMathCoinReward(currentRoundClaim, { isRetryRound, correctCount, total });
 
     if (!isRetryRound && isPass) {
         updateStreakForToday(st);
