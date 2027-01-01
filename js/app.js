@@ -69,8 +69,9 @@ function createEmptyProfileState(defaultGradeId = "g4") {
         scratchTickets: 1,         // 1 free welcome trial scratch card per kid!
         scratchPerfectProgress: 0, // 0..4 (every 5 first-try 100% earns +1 scratch card)
         scratchWelcomeGranted: true,
-        dailyCoinClaims: {}, // `${YYYY-MM-DD}::${unitId}::${stage}` -> { firstSubmitted, firstScore, retryClaimed }
+        dailyCoinClaims: {}, // legacy / reserved
         progress: {},        // `${unitId}` -> { basic: 0|1|2, advanced: 0|1|2 } (1=pass star, 2=perfect gold star)
+        history: [],         // [{ date, time, unitId, gradeShort, unitCode, unitTitle, stage, isRetry, correct, total, score }]
         pet: null
     };
 }
@@ -93,6 +94,13 @@ function getTodayStr() {
     const m = String(d.getMonth() + 1).padStart(2, "0");
     const day = String(d.getDate()).padStart(2, "0");
     return `${y}-${m}-${day}`;
+}
+
+function getCurrentTimeStr() {
+    const d = new Date();
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    return `${hh}:${mm}`;
 }
 
 function getYesterdayStr() {
@@ -149,7 +157,8 @@ function loadAppStorage() {
                     ...base,
                     ...saved,
                     progress: saved.progress || {},
-                    dailyCoinClaims: saved.dailyCoinClaims || {}
+                    dailyCoinClaims: saved.dailyCoinClaims || {},
+                    history: Array.isArray(saved.history) ? saved.history : []
                 };
                 // Grant 1 free welcome scratch card to existing profiles migrating to scratch-card update!
                 if (!saved.scratchWelcomeGranted) {
@@ -1007,6 +1016,7 @@ function updateStreakForToday(st) {
 }
 
 function gradeCurrentQuiz() {
+    const wasAlreadyGraded = isGraded;
     isGraded = true;
     let correctCount = 0;
     const missedQuestions = [];
@@ -1060,6 +1070,18 @@ function gradeCurrentQuiz() {
 
     if (reward.earnedCoins > 0) {
         st.coins = (st.coins || 0) + reward.earnedCoins;
+    }
+
+    // Record practice history once per graded round (units & scores, no coins clutter)
+    if (!wasAlreadyGraded && total > 0) {
+        window.recordPracticeHistory(st, {
+            unitId: currentUnitId,
+            stage: currentStage,
+            isRetry: isRetryRound,
+            correct: correctCount,
+            total,
+            score: reward.score
+        });
     }
 
     // Every 5 first-try 100% perfects (reward.earnedCoins === 200) earns +1 scratch card!
@@ -1270,8 +1292,148 @@ function keypadPress(key) {
     el.focus();
 }
 
-// ==================== ACHIEVEMENTS & BACKUP MODALS ====================
-function openAchievementsModal() {
+// ==================== PRACTICE HISTORY & ACHIEVEMENTS MODAL ====================
+let achActiveTab = "overview"; // 'overview' | 'history'
+
+window.recordPracticeHistory = function(profile, { unitId, stage, isRetry, correct, total, score }) {
+    if (!profile) return;
+    if (!Array.isArray(profile.history)) profile.history = [];
+    const found = window.findMathUnit(unitId);
+    profile.history.unshift({
+        date: getTodayStr(),
+        time: getCurrentTimeStr(),
+        unitId,
+        gradeShort: found ? found.grade.shortName : "",
+        unitCode: found ? found.unit.code : "",
+        unitTitle: found ? found.unit.title : unitId,
+        stage: stage === "advanced" ? "advanced" : "basic",
+        isRetry: Boolean(isRetry),
+        correct,
+        total,
+        score
+    });
+    if (profile.history.length > 200) {
+        profile.history.length = 200;
+    }
+};
+
+function switchAchievementsTab(tab) {
+    achActiveTab = tab === "history" ? "history" : "overview";
+    const isHistory = achActiveTab === "history";
+    document.getElementById("ach-panel-overview")?.classList.toggle("hidden", isHistory);
+    document.getElementById("ach-panel-history")?.classList.toggle("hidden", !isHistory);
+
+    const btnOverview = document.getElementById("btn-ach-tab-overview");
+    const btnHistory = document.getElementById("btn-ach-tab-history");
+    if (btnOverview) {
+        btnOverview.className = !isHistory
+            ? "py-2 px-3 rounded-xl text-xs sm:text-sm font-black bg-white text-brand-700 shadow-xs transition"
+            : "py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold text-slate-600 hover:text-slate-900 transition";
+    }
+    if (btnHistory) {
+        btnHistory.className = isHistory
+            ? "py-2 px-3 rounded-xl text-xs sm:text-sm font-black bg-white text-brand-700 shadow-xs transition"
+            : "py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold text-slate-600 hover:text-slate-900 transition";
+    }
+    if (isHistory) renderPracticeHistoryList();
+}
+
+function formatHistoryDateLabel(dateStr) {
+    const today = getTodayStr();
+    const yesterday = getYesterdayStr();
+    const parts = String(dateStr || "").split("-");
+    const shortMd = parts.length === 3 ? `${Number(parts[1])}/${Number(parts[2])}` : dateStr;
+    if (dateStr === today) return `${shortMd}（今天）`;
+    if (dateStr === yesterday) return `${shortMd}（昨天）`;
+    return parts.length === 3 ? `${parts[0]}/${parts[1]}/${parts[2]}` : dateStr;
+}
+
+function renderPracticeHistoryList() {
+    const container = document.getElementById("ach-panel-history");
+    if (!container) return;
+    const st = getActiveProfileState();
+    const list = Array.isArray(st.history) ? st.history : [];
+
+    if (list.length === 0) {
+        container.innerHTML = `
+            <div class="rounded-2xl bg-slate-50 border border-slate-200/80 p-6 text-center space-y-1.5">
+                <div class="text-2xl">📝</div>
+                <div class="text-sm font-black text-slate-700">還沒有練習紀錄喔！</div>
+                <p class="text-xs text-slate-500">完成任一回合並送出批改後，這裡就會自動依日期記下練習單元與成績。</p>
+            </div>
+        `;
+        return;
+    }
+
+    // Group entries by date (preserving newest-first order)
+    const groups = [];
+    const groupMap = new Map();
+    for (const item of list) {
+        const d = item.date || "未知日期";
+        if (!groupMap.has(d)) {
+            const g = { date: d, items: [] };
+            groupMap.set(d, g);
+            groups.push(g);
+        }
+        groupMap.get(d).items.push(item);
+    }
+
+    container.innerHTML = groups.map(g => {
+        const fullRounds = g.items.filter(x => !x.isRetry);
+        const avgScore = fullRounds.length > 0
+            ? Math.round(fullRounds.reduce((s, x) => s + (x.score || 0), 0) / fullRounds.length)
+            : null;
+        const summaryText = avgScore !== null
+            ? `共 ${g.items.length} 回・平均 ${avgScore} 分`
+            : `共 ${g.items.length} 回訂正`;
+
+        const rowsHtml = g.items.map(item => {
+            const stageTag = item.isRetry
+                ? `<span class="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-extrabold">錯題訂正</span>`
+                : item.stage === "advanced"
+                    ? `<span class="px-1.5 py-0.5 rounded-md bg-violet-100 text-violet-800 text-[10px] font-extrabold">進階</span>`
+                    : `<span class="px-1.5 py-0.5 rounded-md bg-teal-100 text-teal-800 text-[10px] font-extrabold">基礎</span>`;
+
+            const scoreCls = item.score === 100
+                ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+                : item.score >= 80
+                    ? "bg-sky-100 text-sky-800 border-sky-200"
+                    : "bg-rose-100 text-rose-800 border-rose-200";
+
+            return `
+                <div class="flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl bg-white border border-slate-100">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="text-xs font-black text-slate-800 truncate">${escapeHtml(item.gradeShort)} ${escapeHtml(item.unitCode)} ${escapeHtml(item.unitTitle)}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 mt-1">
+                            ${stageTag}
+                            <span class="text-[11px] font-bold text-slate-400">${escapeHtml(item.time || "")}</span>
+                        </div>
+                    </div>
+                    <div class="shrink-0 text-right">
+                        <span class="inline-block px-2.5 py-1 rounded-xl border text-xs font-black ${scoreCls}">
+                            ${item.score} 分
+                        </span>
+                        <div class="text-[10px] font-bold text-slate-400 mt-0.5">${item.correct} / ${item.total} 題</div>
+                    </div>
+                </div>
+            `;
+        }).join("");
+
+        return `
+            <div class="rounded-2xl bg-slate-50 border border-slate-200/80 p-3 space-y-2">
+                <div class="flex items-center justify-between px-1">
+                    <span class="text-xs font-black text-slate-700">${escapeHtml(formatHistoryDateLabel(g.date))}</span>
+                    <span class="text-[11px] font-extrabold text-brand-700">${summaryText}</span>
+                </div>
+                <div class="space-y-1.5">${rowsHtml}</div>
+            </div>
+        `;
+    }).join("");
+}
+
+function openAchievementsModal(defaultTab = "overview") {
     const meta = getActiveProfileMeta();
     const summary = computeProfileSummary(activeProfileId);
     let rank = RANKS[0];
@@ -1282,7 +1444,7 @@ function openAchievementsModal() {
             nextRank = RANKS[i + 1] || null;
         }
     }
-    document.getElementById("ach-modal-title").textContent = `${meta.name} 的數學探險成就`;
+    document.getElementById("ach-modal-title").textContent = `${meta.name} 的數學成就與紀錄`;
     document.getElementById("ach-rank-icon").textContent = rank.icon;
     document.getElementById("ach-rank-title").textContent = rank.title;
     if (nextRank) {
@@ -1297,6 +1459,7 @@ function openAchievementsModal() {
     document.getElementById("ach-total-stars").textContent = summary.totalStars;
     document.getElementById("ach-streak").textContent = `${summary.streak} 天`;
     document.getElementById("ach-perfect-count").textContent = summary.perfectCount;
+    switchAchievementsTab(defaultTab);
     document.getElementById("achievements-modal").classList.remove("hidden");
 }
 

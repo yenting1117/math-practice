@@ -669,50 +669,68 @@
         </div>
     </div>
 
-    <!-- ==================== ACHIEVEMENTS MODAL ==================== -->
+    <!-- ==================== ACHIEVEMENTS & PRACTICE HISTORY MODAL ==================== -->
     <div id="achievements-modal" onclick="if(event.target===this) closeAchievementsModal()"
         class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-5 border border-slate-100">
-            <div class="flex items-center justify-between">
+        <div class="bg-white rounded-3xl max-w-lg w-full max-h-[86vh] flex flex-col p-5 sm:p-6 shadow-2xl space-y-4 border border-slate-100">
+            <div class="flex items-center justify-between shrink-0">
                 <h3 id="ach-modal-title" class="text-lg font-black text-slate-800">🏆 我的數學探險成就</h3>
                 <button onclick="closeAchievementsModal()" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold">✕</button>
             </div>
 
-            <div class="bg-gradient-to-br from-teal-50 to-cyan-50 border border-teal-200/80 rounded-2xl p-4 flex items-center gap-4">
-                <div id="ach-rank-icon" class="w-16 h-16 rounded-2xl bg-white shadow-sm flex items-center justify-center text-4xl shrink-0">🌱</div>
-                <div class="flex-1 min-w-0">
-                    <div class="text-xs font-extrabold text-brand-700 uppercase">目前稱號</div>
-                    <div id="ach-rank-title" class="text-xl font-black text-slate-800">數學新手</div>
-                    <div id="ach-rank-next" class="text-xs font-semibold text-slate-600 mt-1">再收集 6 顆 ⭐ 升級！</div>
-                    <div class="w-full h-2 bg-white/80 rounded-full overflow-hidden mt-2">
-                        <div id="ach-rank-bar" class="h-full bg-brand-500 rounded-full transition-all" style="width: 10%"></div>
+            <!-- 2-Tab Switcher: Achievements vs Practice History -->
+            <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-2xl shrink-0">
+                <button type="button" id="btn-ach-tab-overview" onclick="switchAchievementsTab('overview')"
+                    class="py-2 px-3 rounded-xl text-xs sm:text-sm font-black bg-white text-brand-700 shadow-xs transition">
+                    🏆 我的成就
+                </button>
+                <button type="button" id="btn-ach-tab-history" onclick="switchAchievementsTab('history')"
+                    class="py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold text-slate-600 hover:text-slate-900 transition">
+                    📅 練習紀錄
+                </button>
+            </div>
+
+            <!-- Panel 1: Achievements Overview -->
+            <div id="ach-panel-overview" class="space-y-4 overflow-y-auto">
+                <div class="bg-gradient-to-br from-teal-50 to-cyan-50 border border-teal-200/80 rounded-2xl p-4 flex items-center gap-4">
+                    <div id="ach-rank-icon" class="w-16 h-16 rounded-2xl bg-white shadow-sm flex items-center justify-center text-4xl shrink-0">🌱</div>
+                    <div class="flex-1 min-w-0">
+                        <div class="text-xs font-extrabold text-brand-700 uppercase">目前稱號</div>
+                        <div id="ach-rank-title" class="text-xl font-black text-slate-800">數學新手</div>
+                        <div id="ach-rank-next" class="text-xs font-semibold text-slate-600 mt-1">再收集 6 顆 ⭐ 升級！</div>
+                        <div class="w-full h-2 bg-white/80 rounded-full overflow-hidden mt-2">
+                            <div id="ach-rank-bar" class="h-full bg-brand-500 rounded-full transition-all" style="width: 10%"></div>
+                        </div>
                     </div>
                 </div>
+
+                <div class="grid grid-cols-3 gap-2.5 text-center">
+                    <div class="bg-slate-50 rounded-2xl p-3 border border-slate-100">
+                        <div class="text-xl font-black text-amber-500" id="ach-total-stars">0</div>
+                        <div class="text-[11px] font-bold text-slate-500 mt-0.5">總收集 ⭐</div>
+                    </div>
+                    <div class="bg-slate-50 rounded-2xl p-3 border border-slate-100">
+                        <div class="text-xl font-black text-orange-500" id="ach-streak">0 天</div>
+                        <div class="text-[11px] font-bold text-slate-500 mt-0.5">連續練習 🔥</div>
+                    </div>
+                    <div class="bg-slate-50 rounded-2xl p-3 border border-slate-100">
+                        <div class="text-xl font-black text-emerald-600" id="ach-perfect-count">0</div>
+                        <div class="text-[11px] font-bold text-slate-500 mt-0.5">滿分金星 🌟</div>
+                    </div>
+                </div>
+
+                <div class="text-xs text-slate-500 bg-slate-50 rounded-2xl p-3.5 leading-relaxed">
+                    <strong>怎麼賺更多金幣與刮刮卡？</strong><br>
+                    每組完整 10 題：<strong>一次全對（100 分）直接拿 200 🪙（100 + 100 全對大獎勵）並集刮刮卡 1 點</strong>（集滿 5 點送 1 張刮刮卡）！60～90 分依分數給 60～90 🪙，後續訂正到全對再給 <strong>+10 🪙</strong>。
+                </div>
             </div>
 
-            <div class="grid grid-cols-3 gap-2.5 text-center">
-                <div class="bg-slate-50 rounded-2xl p-3 border border-slate-100">
-                    <div class="text-xl font-black text-amber-500" id="ach-total-stars">0</div>
-                    <div class="text-[11px] font-bold text-slate-500 mt-0.5">總收集 ⭐</div>
-                </div>
-                <div class="bg-slate-50 rounded-2xl p-3 border border-slate-100">
-                    <div class="text-xl font-black text-orange-500" id="ach-streak">0 天</div>
-                    <div class="text-[11px] font-bold text-slate-500 mt-0.5">連續練習 🔥</div>
-                </div>
-                <div class="bg-slate-50 rounded-2xl p-3 border border-slate-100">
-                    <div class="text-xl font-black text-emerald-600" id="ach-perfect-count">0</div>
-                    <div class="text-[11px] font-bold text-slate-500 mt-0.5">滿分金星 🌟</div>
-                </div>
-            </div>
-
-            <div class="text-xs text-slate-500 bg-slate-50 rounded-2xl p-3.5 leading-relaxed">
-                <strong>怎麼賺更多金幣與刮刮卡？</strong><br>
-                每組完整 10 題：<strong>一次全對（100 分）直接拿 200 🪙（100 + 100 全對大獎勵）並集刮刮卡 1 點</strong>（集滿 5 點送 1 張刮刮卡）！60～90 分依分數給 60～90 🪙，後續訂正到全對再給 <strong>+10 🪙</strong>。
-            </div>
+            <!-- Panel 2: Practice History Grouped by Date (Units & Scores Only) -->
+            <div id="ach-panel-history" class="hidden flex-1 overflow-y-auto space-y-3 pr-0.5"></div>
 
             <button onclick="closeAchievementsModal()"
-                class="w-full py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-sm transition">
-                繼續加油！
+                class="w-full py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-sm transition shrink-0">
+                關閉
             </button>
         </div>
     </div>
